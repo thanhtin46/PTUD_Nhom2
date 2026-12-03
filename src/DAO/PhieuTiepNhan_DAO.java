@@ -39,13 +39,13 @@ public class PhieuTiepNhan_DAO {
                      "     WHEN sc.trangThai = 'DA_PHAN_CONG' THEN N'Đã phân công' " +
                      "     WHEN sc.trangThai IS NOT NULL AND sc.trangThai <> '' THEN sc.trangThai " +
                      "     ELSE tn.trangThaiXe END AS trangThaiXe, nv.hoTen AS tenNV, " +
-                     "CASE WHEN LOWER(ktv.chucVu) LIKE N'%sửa chữa%' OR LOWER(ktv.chucVu) LIKE '%ktv%' THEN sc.maNV ELSE NULL END AS maNVPhanCong, " +
-                     "CASE WHEN LOWER(ktv.chucVu) LIKE N'%sửa chữa%' OR LOWER(ktv.chucVu) LIKE '%ktv%' THEN ktv.hoTen ELSE NULL END AS tenKtvPhanCong " +
+                     "sc.maNV AS maNVPhanCong, " +
+                     "ktv.hoTen AS tenKtvPhanCong " +
                      "FROM PhieuTiepNhan tn " +
                      "LEFT JOIN KhachHang kh ON tn.maKH = kh.maKH " +
                      "LEFT JOIN PhuongTien pt ON (tn.soVIN = pt.soVIN OR pt.soVIN = ('VIN_' + REPLACE(tn.soVIN, 'VIN-', '')) OR pt.bienSoXe = tn.soVIN) " +
                      "LEFT JOIN NhanVien nv ON tn.maNV = nv.maNV " +
-                     "LEFT JOIN PhieuSuaChua sc ON (sc.maPTN = tn.maPTN OR (sc.maPTN IS NULL AND ('SC' + SUBSTRING(tn.maPTN, 3, 10)) = sc.maPSC)) " +
+                     "LEFT JOIN PhieuSuaChua sc ON sc.maPTN = tn.maPTN " +
                      "LEFT JOIN NhanVien ktv ON sc.maNV = ktv.maNV " +
                      "ORDER BY COALESCE(tn.ngayTN, '1970-01-01') DESC, LEN(tn.maPTN) DESC, tn.maPTN DESC";
 
@@ -140,19 +140,6 @@ public class PhieuTiepNhan_DAO {
                 stmt.executeUpdate();
             }
 
-            // 5. Thêm phiếu sửa chữa tương ứng để theo dõi tiến độ kỹ thuật
-            String maPSC = "SC" + ptn.getSoPhieu().replaceAll("[^0-9]", "");
-            if (maPSC.length() <= 2) maPSC = "SC00" + ptn.getSoPhieu();
-            String sqlSC = "INSERT INTO PhieuSuaChua (maPSC, maNV, maKH, soVIN, ngayBD, ngayHoanThanhDuKien, trangThai) " +
-                           "VALUES (?, ?, ?, ?, SYSDATETIME(), DATEADD(day, 2, SYSDATETIME()), ?)";
-            try (PreparedStatement stmt = con.prepareStatement(sqlSC)) {
-                stmt.setString(1, maPSC);
-                stmt.setString(2, nvLap);
-                stmt.setString(3, maKH);
-                stmt.setString(4, soVIN);
-                stmt.setString(5, ptn.getTienDo() != null ? ptn.getTienDo() : "Chờ tiếp nhận");
-                stmt.executeUpdate();
-            }
 
             try {
                 new KhachHang_DAO().tuDongCapNhatNhomKhachHang(maKH);
@@ -206,11 +193,13 @@ public class PhieuTiepNhan_DAO {
                 stmt.executeUpdate();
             }
 
-            // Đồng bộ trạng thái sang PhieuSuaChua
-            String maPSC = "SC" + ptn.getSoPhieu().replaceAll("[^0-9]", "");
-            try (PreparedStatement stmt = con.prepareStatement("UPDATE PhieuSuaChua SET trangThai = ? WHERE maPSC = ?")) {
-                stmt.setString(1, ptn.getTienDo() != null ? ptn.getTienDo() : "Chờ tiếp nhận");
-                stmt.setString(2, maPSC);
+            // Đồng bộ trạng thái sang PhieuSuaChua theo mã maPTN thực (không ghi đè phiếu đã thanh toán/đã hủy)
+            String tienDo = ptn.getTienDo() != null ? ptn.getTienDo().trim() : "Chờ tiếp nhận";
+            String ttSql = chuanTrangThaiPSC(tienDo);
+            try (PreparedStatement stmt = con.prepareStatement(
+                    "UPDATE PhieuSuaChua SET trangThai = ? WHERE maPTN = ? AND trangThai NOT IN ('DA_THANH_TOAN', 'DA_HUY', N'Đã thanh toán', N'Đã hủy')")) {
+                stmt.setString(1, ttSql);
+                stmt.setString(2, ptn.getSoPhieu());
                 stmt.executeUpdate();
             }
 
@@ -221,42 +210,135 @@ public class PhieuTiepNhan_DAO {
         }
     }
 
+    private static String chuanTrangThaiPSC(String tienDo) {
+        if (tienDo == null) return "CHO_TIEP_NHAN";
+        String low = tienDo.toLowerCase();
+        if (low.contains("hoàn thành") || low.equals("hoan_thanh")) return "HOAN_THANH";
+        if (low.contains("đang sửa") || low.equals("dang_sua")) return "DANG_SUA";
+        if (low.contains("phụ tùng") || low.equals("cho_sua")) return "CHO_SUA";
+        if (low.contains("ktv") || low.equals("cho_ktv")) return "CHO_KTV";
+        return "CHO_TIEP_NHAN";
+    }
+
+    private static volatile String loiXoaGanNhat = null;
+
+    public static String getLoiXoaGanNhat() {
+        return loiXoaGanNhat;
+    }
+
     /**
-     * Xóa phiếu tiếp nhận và các dữ liệu liên quan an toàn khỏi CSDL
+     * Xóa phiếu tiếp nhận và bảo toàn lịch sử chứng từ:
+     * - Dùng liên kết mã phiếu thực trong SQL để kiểm tra các chứng từ phụ thuộc.
+     * - Nếu đã có phiếu sửa chữa, chứng từ kho, hóa đơn hoặc bảo hành liên quan:
+     *   chặn xóa cứng và ghi nhận lý do cụ thể để hiển thị trên giao diện.
+     * - Với phiếu đủ điều kiện xóa: xử lý trong một transaction có rollback an toàn.
      */
     public boolean xoaPhieuTiepNhan(String soPhieu) {
+        loiXoaGanNhat = null;
+        if (soPhieu == null || soPhieu.trim().isEmpty()) {
+            loiXoaGanNhat = "Mã phiếu tiếp nhận không hợp lệ.";
+            return false;
+        }
+        Connection con = ConnectDB.getInstance().getConnection();
+        if (con == null) {
+            loiXoaGanNhat = "Không thể kết nối CSDL SQL Server.";
+            return false;
+        }
+
+        String maPTN = soPhieu.trim();
+        boolean autoCommitBanDau = true;
+
+        try {
+            autoCommitBanDau = con.getAutoCommit();
+            con.setAutoCommit(false);
+
+            // 1. Kiểm tra các chứng từ phụ thuộc thực tế trong SQL bằng mã thực
+            String sqlKiemTra = """
+                SELECT sc.maPSC,
+                       (SELECT COUNT(*) FROM PhieuXuatKho px WHERE px.maPSC = sc.maPSC) AS cntPX,
+                       (SELECT COUNT(*) FROM HoaDon hd WHERE hd.soPhieuSC = sc.maPSC) AS cntHD,
+                       (SELECT COUNT(*) FROM PhieuBaoHanh bh JOIN HoaDon hd ON bh.maHoaDon = hd.maHD WHERE hd.soPhieuSC = sc.maPSC) AS cntBH
+                FROM PhieuSuaChua sc
+                WHERE sc.maPTN = ?
+            """;
+
+            try (PreparedStatement psKT = con.prepareStatement(sqlKiemTra)) {
+                psKT.setString(1, maPTN);
+                try (ResultSet rs = psKT.executeQuery()) {
+                    if (rs.next()) {
+                        String maPSC = rs.getString("maPSC");
+                        int cntPX = rs.getInt("cntPX");
+                        int cntHD = rs.getInt("cntHD");
+                        int cntBH = rs.getInt("cntBH");
+
+                        if (cntBH > 0) {
+                            throw new SQLException("Phiếu tiếp nhận " + maPTN + " đã phát sinh hồ sơ bảo hành. Không thể xóa để bảo toàn lịch sử dữ liệu!");
+                        }
+                        if (cntHD > 0) {
+                            throw new SQLException("Phiếu tiếp nhận " + maPTN + " đã có hóa đơn thanh toán (" + maPSC + "). Không thể xóa để bảo toàn lịch sử tài chính!");
+                        }
+                        if (cntPX > 0) {
+                            throw new SQLException("Phiếu tiếp nhận " + maPTN + " đã có chứng từ xuất kho phụ tùng. Không thể xóa để bảo toàn dữ liệu tồn kho!");
+                        }
+                        throw new SQLException("Phiếu tiếp nhận " + maPTN + " đã có lệnh sửa chữa (" + maPSC + ") liên quan. Không thể xóa cứng để bảo toàn quy trình xưởng. Vui lòng dùng chức năng Hủy phiếu!");
+                    }
+                }
+            }
+
+            // 2. Không có chứng từ liên quan -> thực hiện xóa an toàn trong transaction
+            try (PreparedStatement psXoa = con.prepareStatement("DELETE FROM PhieuTiepNhan WHERE maPTN = ?")) {
+                psXoa.setString(1, maPTN);
+                int rows = psXoa.executeUpdate();
+                if (rows <= 0) {
+                    throw new SQLException("Không tìm thấy phiếu tiếp nhận " + maPTN + " để xóa.");
+                }
+            }
+
+            con.commit();
+            return true;
+
+        } catch (SQLException e) {
+            try { con.rollback(); } catch (SQLException ignored) {}
+            loiXoaGanNhat = e.getMessage();
+            System.err.println("Chặn xóa phiếu tiếp nhận: " + e.getMessage());
+            return false;
+        } finally {
+            try { con.setAutoCommit(autoCommitBanDau); } catch (SQLException ignored) {}
+        }
+    }
+
+    /**
+     * Hủy phiếu tiếp nhận (đổi trạng thái nghiệp vụ an toàn thay vì xóa cứng).
+     */
+    public boolean huyPhieuTiepNhan(String soPhieu) {
         if (soPhieu == null || soPhieu.trim().isEmpty()) return false;
         Connection con = ConnectDB.getInstance().getConnection();
         if (con == null) return false;
-
-        String maPTN = soPhieu.trim();
-        String maPSC = "SC" + maPTN.replaceAll("[^0-9]", "");
-
+        boolean auto = true;
         try {
-            // 1. Xóa chi tiết hóa đơn & hóa đơn liên quan (nếu có)
-            // HoaDon khong co soPhieuSC
+            auto = con.getAutoCommit();
+            con.setAutoCommit(false);
+            String maPTN = soPhieu.trim();
 
-            // 2. Xóa chi tiết sửa chữa & phiếu sửa chữa
-            try (PreparedStatement ps = con.prepareStatement("DELETE FROM ChiTietSuaChua WHERE maPSC IN (SELECT maPSC FROM PhieuSuaChua WHERE maPTN = ? OR maPSC = ?) OR maPSC = ?")) {
+            try (PreparedStatement ps = con.prepareStatement(
+                    "UPDATE PhieuTiepNhan SET trangThaiXe = N'Đã hủy' WHERE maPTN = ?")) {
                 ps.setString(1, maPTN);
-                ps.setString(2, maPSC);
-                ps.setString(3, maPSC);
                 ps.executeUpdate();
             }
-            try (PreparedStatement ps = con.prepareStatement("DELETE FROM PhieuSuaChua WHERE maPTN = ? OR maPSC = ?")) {
-                ps.setString(1, maPTN);
-                ps.setString(2, maPSC);
-                ps.executeUpdate();
+            try (PreparedStatement psSC = con.prepareStatement(
+                    "UPDATE PhieuSuaChua SET trangThai = 'DA_HUY' WHERE maPTN = ? AND trangThai NOT IN ('HOAN_THANH', 'DA_THANH_TOAN')")) {
+                psSC.setString(1, maPTN);
+                psSC.executeUpdate();
             }
 
-            // 3. Xóa phiếu tiếp nhận
-            try (PreparedStatement ps = con.prepareStatement("DELETE FROM PhieuTiepNhan WHERE maPTN = ?")) {
-                ps.setString(1, maPTN);
-                return ps.executeUpdate() > 0;
-            }
-        } catch (SQLException e) {
-            System.err.println("Lỗi PhieuTiepNhan_DAO.xoaPhieuTiepNhan: " + e.getMessage());
+            con.commit();
+            return true;
+        } catch (SQLException ex) {
+            try { con.rollback(); } catch (SQLException ignored) {}
+            System.err.println("Lỗi hủy phiếu tiếp nhận: " + ex.getMessage());
             return false;
+        } finally {
+            try { con.setAutoCommit(auto); } catch (SQLException ignored) {}
         }
     }
 
@@ -281,7 +363,7 @@ public class PhieuTiepNhan_DAO {
            .append("JOIN KhachHang kh ON tn.maKH = kh.maKH ")
            .append("JOIN PhuongTien pt ON tn.soVIN = pt.soVIN ")
            .append("LEFT JOIN NhanVien nv ON tn.maNV = nv.maNV ")
-           .append("LEFT JOIN PhieuSuaChua sc ON (sc.maPTN = tn.maPTN OR (sc.maPTN IS NULL AND ('SC' + SUBSTRING(tn.maPTN, 3, 10)) = sc.maPSC)) ")
+           .append("LEFT JOIN PhieuSuaChua sc ON sc.maPTN = tn.maPTN ")
            .append("LEFT JOIN NhanVien ktv ON sc.maNV = ktv.maNV ")
            .append("WHERE 1=1 ");
 

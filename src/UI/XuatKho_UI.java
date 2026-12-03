@@ -781,73 +781,85 @@ public class XuatKho_UI extends JPanel {
     // ---------------- THAO TÁC ----------------
 
     private void themPhuTung() {
-        JTextField ma = new JTextField();
-        JTextField ten = new JTextField();
-        JTextField dvt = new JTextField("Cái");
-        JTextField ton = new JTextField();
+        java.util.List<Entity.PhuTung> dsPT = new java.util.ArrayList<>();
+        for (Entity.PhuTung pt : Entity.KhoDuLieu.get().getPhuTungs()) {
+            if (pt.getMaPT() != null && !pt.getMaPT().startsWith("DV")) {
+                dsPT.add(pt);
+            }
+        }
+        dsPT.sort((a, b) -> UiHelper.soSanhTuNhien(a.getMaPT(), b.getMaPT()));
+        if (dsPT.isEmpty()) {
+            JOptionPane.showMessageDialog(this, "Không có phụ tùng trong kho.", "Thông báo", JOptionPane.WARNING_MESSAGE);
+            return;
+        }
+
+        JComboBox<String> cboChon = new JComboBox<>();
+        java.util.List<String> dsHien = new java.util.ArrayList<>();
+        for (Entity.PhuTung pt : dsPT) {
+            String item = pt.getMaPT() + " - " + pt.getTen() + " (Tồn: " + pt.getSoLuongTon() + " " + pt.getDonVi() + ")";
+            cboChon.addItem(item);
+            dsHien.add(item);
+        }
+        UiHelper.ganLocTimKiemChoComboBox(cboChon, dsHien, null);
         JTextField sl = new JTextField("1");
-        JTextField gia = new JTextField();
+        UiHelper.chiChoNhapSo(sl, 6);
 
         JPanel form = new JPanel(new GridLayout(0, 2, 6, 6));
-        form.add(new JLabel("Mã phụ tùng:"));
-        form.add(ma);
-        form.add(new JLabel("Tên phụ tùng:"));
-        form.add(ten);
-        form.add(new JLabel("Đơn vị tính:"));
-        form.add(dvt);
-        form.add(new JLabel("Tồn khả dụng:"));
-        form.add(ton);
+        form.add(new JLabel("Phụ tùng:"));
+        form.add(cboChon);
         form.add(new JLabel("Số lượng xuất:"));
         form.add(sl);
-        form.add(new JLabel("Đơn giá:"));
-        form.add(gia);
 
-        int result = JOptionPane.showConfirmDialog(this, form, "Thêm phụ tùng ngoài lệnh",
+        int result = JOptionPane.showConfirmDialog(this, form, "Thêm phụ tùng xuất kho",
                 JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE);
         if (result != JOptionPane.OK_OPTION) return;
 
+        Object raw = cboChon.getSelectedItem();
+        String sel = raw != null ? raw.toString().trim() : "";
+        if (sel.isEmpty() || sel.startsWith("--") || !sel.contains(" - ")) {
+            JOptionPane.showMessageDialog(this, "Vui lòng chọn phụ tùng hợp lệ.", "Cảnh báo", JOptionPane.WARNING_MESSAGE);
+            return;
+        }
+        String maPT = sel.split(" - ")[0].trim();
+        Entity.PhuTung pt = Entity.KhoDuLieu.get().timPhuTung(maPT);
+        if (pt == null) {
+            JOptionPane.showMessageDialog(this, "Không tìm thấy phụ tùng " + maPT, "Lỗi", JOptionPane.ERROR_MESSAGE);
+            return;
+        }
         try {
-            String maPT = ma.getText().trim();
-            String tenPT = ten.getText().trim();
-            String donVi = dvt.getText().trim();
-            int tonKho = Integer.parseInt(ton.getText().trim());
             int soLuong = Integer.parseInt(sl.getText().trim());
-            long donGia = Long.parseLong(gia.getText().trim().replace(",", ""));
-
-            if (maPT.isEmpty() || tenPT.isEmpty() || donVi.isEmpty()) {
-                throw new IllegalArgumentException("Vui lòng nhập đầy đủ mã, tên và đơn vị tính.");
+            if (soLuong <= 0) throw new IllegalArgumentException("Số lượng xuất phải lớn hơn 0.");
+            if (soLuong > pt.getSoLuongTon()) {
+                throw new IllegalArgumentException("Số lượng xuất (" + soLuong + ") vượt tồn khả dụng (" + pt.getSoLuongTon() + ").");
             }
-            if (tonKho < 0 || soLuong <= 0 || donGia < 0) {
-                throw new IllegalArgumentException("Tồn kho, số lượng hoặc đơn giá không hợp lệ.");
-            }
-            if (soLuong > tonKho) {
-                throw new IllegalArgumentException("Số lượng xuất vượt tồn khả dụng.");
+            for (int i = 0; i < model.getRowCount(); i++) {
+                if (maPT.equalsIgnoreCase(String.valueOf(model.getValueAt(i, 2)).trim())) {
+                    throw new IllegalArgumentException("Phụ tùng " + maPT + " đã có trong danh sách xuất.");
+                }
             }
 
             model.addRow(new Object[]{
-                    true, model.getRowCount() + 1, maPT, tenPT, donVi,
-                     tonKho + " " + donVi,
-                    soLuong, soLuong, donGia, (long) soLuong * donGia,
+                    true, model.getRowCount() + 1, pt.getMaPT(), pt.getTen(), pt.getDonVi(),
+                    pt.getSoLuongTon(),
+                    soLuong, soLuong, pt.getDonGia(), (long) soLuong * pt.getDonGia(),
                     "Chờ xuất"
             });
             capNhatTongTien();
-
         } catch (NumberFormatException ex) {
-            JOptionPane.showMessageDialog(this,
-                    "Tồn kho, số lượng và đơn giá phải là số hợp lệ.",
-                    "Dữ liệu không hợp lệ", JOptionPane.WARNING_MESSAGE);
+            JOptionPane.showMessageDialog(this, "Số lượng phải là số nguyên hợp lệ.", "Dữ liệu không hợp lệ", JOptionPane.WARNING_MESSAGE);
         } catch (IllegalArgumentException ex) {
-            JOptionPane.showMessageDialog(this, ex.getMessage(),
-                    "Dữ liệu không hợp lệ", JOptionPane.WARNING_MESSAGE);
+            JOptionPane.showMessageDialog(this, ex.getMessage(), "Dữ liệu không hợp lệ", JOptionPane.WARNING_MESSAGE);
         }
     }
 
     private void xoaDong() {
-        for (int i = model.getRowCount() - 1; i >= 0; i--) {
-            if (Boolean.TRUE.equals(model.getValueAt(i, 0))) {
-                model.removeRow(i);
-            }
+        int row = table.getSelectedRow();
+        if (row < 0) {
+            JOptionPane.showMessageDialog(this, "Vui lòng chọn dòng phụ tùng cần xóa!", "Thông báo", JOptionPane.WARNING_MESSAGE);
+            return;
         }
+        int modelRow = table.convertRowIndexToModel(row);
+        model.removeRow(modelRow);
         for (int i = 0; i < model.getRowCount(); i++) {
             model.setValueAt(i + 1, i, 1);
         }
@@ -855,13 +867,52 @@ public class XuatKho_UI extends JPanel {
     }
 
     private void luuTam() {
-        JOptionPane.showMessageDialog(this,
-                "Giao diện hiện chưa kết nối database nên chưa lưu được bản nháp.",
-                "Chưa kết nối dữ liệu", JOptionPane.INFORMATION_MESSAGE);
+        if (table.isEditing()) table.getCellEditor().stopCellEditing();
+        String maPSC = txtLenhSuaChua.getText().trim();
+        if (maPSC.isEmpty()) {
+            JOptionPane.showMessageDialog(this, "Vui lòng chọn phiếu sửa chữa trước khi lưu nháp phiếu xuất.", "Thiếu thông tin", JOptionPane.WARNING_MESSAGE);
+            return;
+        }
+        String maNV = nhanVienHienTai == null ? "" : nhanVienHienTai.getMaNV();
+        String lyDo = cboLyDo.getSelectedItem() == null ? "Xuất vật tư theo phiếu sửa chữa" : cboLyDo.getSelectedItem().toString();
+        String maPX = new PhieuXuat_DAO().taoPhieuXuat(maPSC, maNV, model, lyDo);
+        if (maPX != null) {
+            txtMaPhieu.setText(maPX);
+            JOptionPane.showMessageDialog(this, "Đã lưu phiếu xuất chờ duyệt: " + maPX, "Lưu thành công", JOptionPane.INFORMATION_MESSAGE);
+        } else {
+            JOptionPane.showMessageDialog(this, "Không thể lưu nháp phiếu xuất (phiếu sửa chữa có thể đã có phiếu xuất kho hoặc chưa chọn mặt hàng).", "Thông báo", JOptionPane.WARNING_MESSAGE);
+        }
     }
 
     private void inPhieu() {
-        // Xem trước phiếu xuất kho
+        if (model.getRowCount() == 0) {
+            JOptionPane.showMessageDialog(this, "Chưa có phụ tùng nào trên phiếu để in!", "Thông báo", JOptionPane.WARNING_MESSAGE);
+            return;
+        }
+        StringBuilder sb = new StringBuilder();
+        sb.append("PHIẾU XUẤT KHO PHỤ TÙNG\n");
+        sb.append("========================================\n");
+        sb.append("Mã phiếu xuất: ").append(txtMaPhieu.getText()).append("\n");
+        sb.append("Lệnh sửa chữa: ").append(txtLenhSuaChua.getText()).append("\n");
+        sb.append("Lý do xuất: ").append(cboLyDo.getSelectedItem()).append("\n");
+        sb.append("Ngày lập: ").append(txtNgayLap.getText()).append("\n\n");
+        for (int i = 0; i < model.getRowCount(); i++) {
+            sb.append(String.format("%2d. [%s] %s | SL xuất: %s | Đơn giá: %s | Thành tiền: %s\n",
+                    i + 1, model.getValueAt(i, 2), model.getValueAt(i, 3),
+                    model.getValueAt(i, 7), model.getValueAt(i, 8), model.getValueAt(i, 9)));
+        }
+        sb.append("\n").append(lblTongTien.getText());
+        JTextArea ta = new JTextArea(sb.toString(), 16, 54);
+        ta.setEditable(false);
+        ta.setFont(new Font("Consolas", Font.PLAIN, 12));
+        Object[] opts = {"In phiếu", "Đóng"};
+        int ch = JOptionPane.showOptionDialog(this, new JScrollPane(ta), "Xem trước & In phiếu xuất kho",
+                JOptionPane.YES_NO_OPTION, JOptionPane.PLAIN_MESSAGE, null, opts, opts[0]);
+        if (ch == 0) {
+            try { ta.print(); } catch (Exception ex) {
+                JOptionPane.showMessageDialog(this, "Không thể in: " + ex.getMessage(), "Lỗi in", JOptionPane.ERROR_MESSAGE);
+            }
+        }
     }
 
     private void huyPhieu() {
@@ -893,6 +944,24 @@ public class XuatKho_UI extends JPanel {
         for (int i = 0; i < model.getRowCount(); i++) {
             if (Boolean.TRUE.equals(model.getValueAt(i, 0))) {
                 soDongChon++;
+                int slXuat;
+                int tonKho;
+                try {
+                    slXuat = Integer.parseInt(String.valueOf(model.getValueAt(i, 7)).trim());
+                    String tonStr = String.valueOf(model.getValueAt(i, 5)).replaceAll("[^0-9]", "");
+                    tonKho = tonStr.isEmpty() ? 0 : Integer.parseInt(tonStr);
+                } catch (Exception ex) {
+                    JOptionPane.showMessageDialog(this, "Số lượng xuất ở dòng " + (i + 1) + " không hợp lệ!", "Cảnh báo", JOptionPane.WARNING_MESSAGE);
+                    return;
+                }
+                if (slXuat <= 0) {
+                    JOptionPane.showMessageDialog(this, "Số lượng xuất đợt này ở dòng " + (i + 1) + " phải lớn hơn 0!", "Cảnh báo", JOptionPane.WARNING_MESSAGE);
+                    return;
+                }
+                if (slXuat > tonKho) {
+                    JOptionPane.showMessageDialog(this, "Số lượng xuất (" + slXuat + ") ở dòng " + (i + 1) + " vượt quá tồn kho (" + tonKho + ")!", "Không đủ tồn kho", JOptionPane.WARNING_MESSAGE);
+                    return;
+                }
             }
         }
 
@@ -928,6 +997,8 @@ public class XuatKho_UI extends JPanel {
             String maPX = dao.taoVaXacNhanXuat(
                     maPSC, maNV, model, lyDo
             );
+            txtMaPhieu.setText(maPX);
+            Entity.KhoDuLieu.get().dongBoTuSQLServer();
 
             JOptionPane.showMessageDialog(
                     this,
@@ -942,6 +1013,16 @@ public class XuatKho_UI extends JPanel {
             dao.layPhuTungTheoPSC(maPSC, model);
             capNhatTongTien();
 
+            // Chuyển mã phiếu vừa xuất kho sang màn hình sửa chữa khi thành công
+            LapPhieuSuaChua_UI.datPSCCanMoLai(maPSC);
+            Main_UI.lamMoiThongBao();
+            tuDongNapDonChoXuat();
+            Main_UI mainUI = Main_UI.getInstance();
+
+            if (mainUI != null && mainUI.coQuyenTrang("Phiếu sửa chữa")) {
+                mainUI.chuyenTrang("Phiếu sửa chữa");
+            }
+
         } catch (SQLException ex) {
             JOptionPane.showMessageDialog(
                     this,
@@ -949,18 +1030,6 @@ public class XuatKho_UI extends JPanel {
                     "Lỗi database",
                     JOptionPane.ERROR_MESSAGE
             );
-        }
-
-        // Chuyển mã phiếu vừa xuất kho sang màn hình sửa chữa
-        LapPhieuSuaChua_UI.datPSCCanMoLai(maPSC);
-
-// Quay về màn hình phiếu sửa chữa
-        Main_UI.lamMoiThongBao();
-        tuDongNapDonChoXuat();
-        Main_UI mainUI = Main_UI.getInstance();
-
-        if (mainUI != null && mainUI.coQuyenTrang("Phiếu sửa chữa")) {
-            mainUI.chuyenTrang("Phiếu sửa chữa");
         }
     }
 

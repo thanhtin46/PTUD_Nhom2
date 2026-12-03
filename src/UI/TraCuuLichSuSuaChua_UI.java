@@ -64,8 +64,8 @@ public class TraCuuLichSuSuaChua_UI extends JPanel {
     private DefaultTableModel modelCongViec;
     private JTable tblCongViec;
     private JLabel lblTongTienCong;
-    // VAT mặc định 10%
-    private static final double VAT = 0.08;
+    // VAT mặc định 0% (khớp hóa đơn thanh toán thực tế)
+    private static final double VAT = 0.0;
 
     // Tính tiền VAT
     private long tinhTienVAT(long tongTien) {
@@ -380,8 +380,8 @@ public class TraCuuLichSuSuaChua_UI extends JPanel {
         chipTatCaTT = taoChip("Tất cả", "TAT_CA");
         chipHoanThanh = taoChip("Hoàn thành", "HOAN_THANH");
         chipDangSua = taoChip("Đang sửa", "DANG_SUA");
-        chipChoSua = taoChip("Chờ sửa", "CHO_SUA");
-        chipChoPT = taoChip("Chờ phụ tùng", "CHO_PHU_TUNG");
+        chipChoSua = taoChip("Chờ KTV", "CHO_KTV");
+        chipChoPT = taoChip("Chờ phụ tùng", "CHO_SUA");
         chipChoTN = taoChip("Chờ tiếp nhận", "CHO_TIEP_NHAN");
 
         row2.add(chipTatCaTT);
@@ -439,8 +439,8 @@ public class TraCuuLichSuSuaChua_UI extends JPanel {
         setChipActive(chipTatCaTT, "TAT_CA".equalsIgnoreCase(locTrangThai));
         setChipActive(chipHoanThanh, "HOAN_THANH".equalsIgnoreCase(locTrangThai));
         setChipActive(chipDangSua, "DANG_SUA".equalsIgnoreCase(locTrangThai));
-        setChipActive(chipChoSua, "CHO_SUA".equalsIgnoreCase(locTrangThai));
-        setChipActive(chipChoPT, "CHO_PHU_TUNG".equalsIgnoreCase(locTrangThai));
+        setChipActive(chipChoSua, "CHO_KTV".equalsIgnoreCase(locTrangThai));
+        setChipActive(chipChoPT, "CHO_SUA".equalsIgnoreCase(locTrangThai));
         setChipActive(chipChoTN, "CHO_TIEP_NHAN".equalsIgnoreCase(locTrangThai));
     }
 
@@ -823,7 +823,7 @@ public class TraCuuLichSuSuaChua_UI extends JPanel {
             tongChiPhiTruocVAT = tongTienCongHoSo + tongTienPhuTungHoSo;
         }
 
-        // Tính VAT 10%
+        // Tính VAT 0%
         long tienVAT = tinhTienVAT(tongChiPhiTruocVAT);
 
         // Tổng thanh toán sau VAT
@@ -842,7 +842,7 @@ public class TraCuuLichSuSuaChua_UI extends JPanel {
                 .append("</tr>")
 
                 .append("<tr>")
-                .append("<td align='right'>Thuế VAT (10%):</td>")
+                .append("<td align='right'>Thuế VAT (0%):</td>")
                 .append("<td align='right'><b style='color:#D97706;'>")
                 .append(UiHelper.tien(tienVAT))
                 .append(" đ</b></td>")

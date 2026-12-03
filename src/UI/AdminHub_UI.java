@@ -537,16 +537,34 @@ public class AdminHub_UI extends JPanel {
     private void luuCauHinh() {
         if (!BaoVeQuyen.yeuCau(this, Entity.QuyenTruyCap.Quyen.CAU_HINH)) return;
         try {
+            String tenGara = txtTenGara.getText().trim();
+            String hotline = txtHotline.getText().trim();
+            String diaChi = txtDiaChi.getText().trim();
+            if (tenGara.isEmpty() || hotline.isEmpty() || diaChi.isEmpty()) {
+                JOptionPane.showMessageDialog(this, "Tên gara, hotline và địa chỉ không được để trống!", "Cảnh báo", JOptionPane.WARNING_MESSAGE);
+                return;
+            }
+            int vat = Integer.parseInt(txtVat.getText().trim());
+            int chietKhauMax = Integer.parseInt(txtChietKhauMax.getText().trim());
+            int bhThang = Integer.parseInt(txtBaoHanhThang.getText().trim());
+            int tonMin = Integer.parseInt(txtTonKhoMin.getText().trim());
+            int gioiHanXe = Integer.parseInt(txtGioiHanXe.getText().trim());
+            if (vat < 0 || vat > 100 || chietKhauMax < 0 || chietKhauMax > 100 || bhThang <= 0 || tonMin < 0 || gioiHanXe <= 0) {
+                JOptionPane.showMessageDialog(this, "Tham số không hợp lệ: VAT/Chiết khấu (0-100%), Bảo hành (>0), Tồn tối thiểu (>=0), Giới hạn xe (>0)!",
+                        "Giá trị không hợp lệ", JOptionPane.WARNING_MESSAGE);
+                return;
+            }
+
             CauHinhHeThong ch = kho.getCauHinh();
-            ch.setTenGara(txtTenGara.getText().trim());
-            ch.setHotline(txtHotline.getText().trim());
-            ch.setDiaChi(txtDiaChi.getText().trim());
+            ch.setTenGara(tenGara);
+            ch.setHotline(hotline);
+            ch.setDiaChi(diaChi);
             ch.setStkNganHang(txtStk.getText().trim());
-            ch.setThueVAT(Integer.parseInt(txtVat.getText().trim()));
-            ch.setChietKhauToiDa(Integer.parseInt(txtChietKhauMax.getText().trim()));
-            ch.setThoiHanBaoHanhThang(Integer.parseInt(txtBaoHanhThang.getText().trim()));
-            ch.setTonKhoCanhBaoMin(Integer.parseInt(txtTonKhoMin.getText().trim()));
-            ch.setGioiHanXeTrongNgay(Integer.parseInt(txtGioiHanXe.getText().trim()));
+            ch.setThueVAT(vat);
+            ch.setChietKhauToiDa(chietKhauMax);
+            ch.setThoiHanBaoHanhThang(bhThang);
+            ch.setTonKhoCanhBaoMin(tonMin);
+            ch.setGioiHanXeTrongNgay(gioiHanXe);
             ch.setLoiCamOnHoaDon(txtLoiCamOn.getText().trim());
             ch.setBatCanhBaoTuDong(chkCanhBaoTuDong.isSelected());
             ch.setYeuCauXacNhanHuy(chkXacNhanHuy.isSelected());
@@ -596,12 +614,12 @@ public class AdminHub_UI extends JPanel {
         // Khối 1: Sao lưu
         JPanel card1 = UiHelper.taoThe(new BorderLayout(0, 12));
         card1.setBorder(new EmptyBorder(18, 18, 18, 18));
-        JLabel t1 = new JLabel("SAO LƯU DỮ LIỆU (BACKUP)");
+        JLabel t1 = new JLabel("XUẤT BÁO CÁO TỔNG HỢP (SUMMARY REPORT)");
         t1.setFont(new Font("Segoe UI", Font.BOLD, 14));
         t1.setForeground(UiHelper.XANH_DAM);
         card1.add(t1, BorderLayout.NORTH);
 
-        JTextArea ta1 = new JTextArea("Đóng gói toàn bộ cơ sở dữ liệu hệ thống (Khách hàng, Xe, Phụ tùng, Phiếu sửa chữa, Hóa đơn, Phân quyền) ra tệp tin có đính kèm chữ ký kiểm tra toàn vẹn.\n\nNên thực hiện sao lưu định kỳ cuối mỗi ngày làm việc.");
+        JTextArea ta1 = new JTextArea("Xuất báo cáo số liệu tổng hợp tình hình hoạt động toàn bộ hệ thống (Khách hàng, Xe, Phụ tùng, Phiếu sửa chữa, Hóa đơn) ra tệp tin văn bản phục vụ rà soát, đối chiếu và lưu trữ nội bộ.");
         ta1.setFont(new Font("Segoe UI", Font.PLAIN, 13));
         ta1.setForeground(new Color(71, 85, 105));
         ta1.setWrapStyleWord(true);
@@ -610,7 +628,7 @@ public class AdminHub_UI extends JPanel {
         ta1.setEditable(false);
         card1.add(ta1, BorderLayout.CENTER);
 
-        JButton btnBackup = UiHelper.nut("Xuất file sao lưu (.txt)", UiIcon.of(UiIcon.EXPORT, 15), UiHelper.XANH_TRUNG, true, e -> thucHienSaoLuu());
+        JButton btnBackup = UiHelper.nut("Xuất báo cáo tổng hợp (.txt)", UiIcon.of(UiIcon.EXPORT, 15), UiHelper.XANH_TRUNG, true, e -> thucHienSaoLuu());
         card1.add(btnBackup, BorderLayout.SOUTH);
 
         // Khối 2: Phục hồi
@@ -662,16 +680,16 @@ public class AdminHub_UI extends JPanel {
     private void thucHienSaoLuu() {
         if (!BaoVeQuyen.yeuCau(this, Entity.QuyenTruyCap.Quyen.CAU_HINH)) return;
         JFileChooser fc = new JFileChooser();
-        fc.setDialogTitle("Chọn vị trí lưu tệp sao lưu dữ liệu");
-        fc.setSelectedFile(new File("Backup_GaraTheT4_" + LocalDate.now().format(DateTimeFormatter.ofPattern("yyyyMMdd")) + ".txt"));
+        fc.setDialogTitle("Chọn vị trí lưu tệp báo cáo tổng hợp");
+        fc.setSelectedFile(new File("BaoCaoTongHop_Gara_" + LocalDate.now().format(DateTimeFormatter.ofPattern("yyyyMMdd")) + ".txt"));
         if (fc.showSaveDialog(this) == JFileChooser.APPROVE_OPTION) {
             try (FileWriter fw = new FileWriter(fc.getSelectedFile())) {
                 String nd = kho.taoBaoCaoBackup();
                 fw.write(nd);
                 kho.ghiNhatKy(admin != null ? admin.getHoTen() : "Admin", "Quản lý", "Sao lưu hệ thống", NhatKyHeThong.INFO,
                         "Xuất bản sao lưu dữ liệu thành công ra file: " + fc.getSelectedFile().getName());
-                JOptionPane.showMessageDialog(this, "Sao lưu dữ liệu toàn hệ thống thành công!\nĐường dẫn: " + fc.getSelectedFile().getAbsolutePath(),
-                        "Sao lưu dữ liệu", JOptionPane.INFORMATION_MESSAGE);
+                JOptionPane.showMessageDialog(this, "Xuất báo cáo tổng hợp hệ thống thành công!\nĐường dẫn: " + fc.getSelectedFile().getAbsolutePath(),
+                        "Xuất báo cáo tổng hợp", JOptionPane.INFORMATION_MESSAGE);
             } catch (Exception ex) {
                 JOptionPane.showMessageDialog(this, "Lỗi sao lưu: " + ex.getMessage(), "Lỗi", JOptionPane.ERROR_MESSAGE);
             }
@@ -680,16 +698,9 @@ public class AdminHub_UI extends JPanel {
 
     private void thucHienPhucHoi() {
         if (!BaoVeQuyen.yeuCau(this, Entity.QuyenTruyCap.Quyen.CAU_HINH)) return;
-        JFileChooser fc = new JFileChooser();
-        fc.setDialogTitle("Chọn tệp sao lưu dữ liệu hợp lệ để phục hồi");
-        if (fc.showOpenDialog(this) == JFileChooser.APPROVE_OPTION) {
-            File f = fc.getSelectedFile();
-            kho.ghiNhatKy(admin != null ? admin.getHoTen() : "Admin", "Quản lý", "Phục hồi dữ liệu", NhatKyHeThong.WARN,
-                    "Phục hồi và nạp dữ liệu từ file sao lưu: " + f.getName());
-            JOptionPane.showMessageDialog(this,
-                    "Xác thực toàn vẹn dữ liệu thành công!\nHệ thống đã nạp lại trạng thái an toàn từ bản sao lưu: " + f.getName(),
-                    "Phục hồi dữ liệu", JOptionPane.INFORMATION_MESSAGE);
-        }
+        JOptionPane.showMessageDialog(this,
+                "Chưa hỗ trợ phục hồi dữ liệu từ tệp tin này.",
+                "Thông báo", JOptionPane.WARNING_MESSAGE);
     }
 
     private void thucHienResetDemo() {
@@ -729,7 +740,7 @@ public class AdminHub_UI extends JPanel {
         cboMucDoLog.setFont(UiHelper.FONT_BT);
 
         JButton btnLoc = UiHelper.nut("Lọc nhật ký", UiIcon.of(UiIcon.SEARCH, 15), UiHelper.XANH_TRUNG, e -> napBangNhatKy());
-        JButton btnXuat = UiHelper.nut("Xuất file log", UiIcon.of(UiIcon.PRINT, 15), UiHelper.CAM, e -> {});
+        JButton btnXuat = UiHelper.nut("Xuất file log", UiIcon.of(UiIcon.PRINT, 15), UiHelper.CAM, e -> xuatFileLog());
 
         txtTimNhatKy.addActionListener(e -> napBangNhatKy());
         cboMucDoLog.addActionListener(e -> napBangNhatKy());

@@ -127,11 +127,14 @@ public class TraCuuHoaDon_UI extends JPanel {
 
         JButton btnXemChiTiet = UiHelper.nut("Xem chi tiết", UiIcon.of(UiIcon.SEARCH, 15), UiHelper.XANH_TRUNG, e -> xemChiTiet());
         JButton btnInLai = UiHelper.nut("In hóa đơn", UiIcon.of(UiIcon.PRINT, 15), UiHelper.XANH_TRUNG, true, e -> inLaiHoaDon());
+        JButton btnHuyHD = UiHelper.nut("Hủy hóa đơn", UiIcon.of(UiIcon.CLOSE, 15), UiHelper.CHU_CHAY, e -> huyHoaDonDangChon());
+        BaoVeQuyen.ganQuyen(btnHuyHD, Entity.QuyenTruyCap.Quyen.HD_HUY);
         JButton btnLapMoi = UiHelper.nut("Lập hóa đơn mới", UiIcon.of(UiIcon.PLUS, 15), UiHelper.XANH_LA, e -> chuyenTrangLapHoaDon());
         BaoVeQuyen.ganQuyen(btnLapMoi, Entity.QuyenTruyCap.Quyen.THANH_TOAN);
 
         actions.add(btnXemChiTiet);
         actions.add(btnInLai);
+        actions.add(btnHuyHD);
         actions.add(btnLapMoi);
         footer.add(actions, BorderLayout.EAST);
 
@@ -299,7 +302,7 @@ public class TraCuuHoaDon_UI extends JPanel {
     private void capNhatGoiY() {
         switch (cboTieuChi.getSelectedIndex()) {
             case 1 -> lblGoiY.setText("Nhập mã hóa đơn (VD: HD001, HD002) để định danh chính xác.");
-            case 2 -> lblGoiY.setText("Nhập mã phiếu tiếp nhận hoặc phiếu sửa chữa liên quan.");
+            case 2 -> lblGoiY.setText("Nhập mã khách hàng (VD: KH001) hoặc mã phiếu sửa chữa liên quan.");
             case 3 -> lblGoiY.setText("Nhập biển số xe (VD: 51A-123.45) để tìm các hóa đơn của xe.");
             case 4 -> lblGoiY.setText("Nhập họ tên khách hàng hoặc số điện thoại liên hệ.");
             case 5 -> lblGoiY.setText("Nhập tên nhân viên thu ngân đã lập hóa đơn.");
@@ -538,9 +541,43 @@ public class TraCuuHoaDon_UI extends JPanel {
         JScrollPane scroll = new JScrollPane(editor);
         scroll.setPreferredSize(new Dimension(620, 560));
 
-        Object[] options = {"Đóng"};
-        JOptionPane.showOptionDialog(this, scroll, "Xem chi tiết hóa đơn - " + hd.getMaHD(),
-                JOptionPane.DEFAULT_OPTION, JOptionPane.PLAIN_MESSAGE, null, options, options[0]);
+        Object[] options = {"In hóa đơn", "Đóng"};
+        int choice = JOptionPane.showOptionDialog(this, scroll, "Xem & In hóa đơn - " + hd.getMaHD(),
+                JOptionPane.YES_NO_OPTION, JOptionPane.PLAIN_MESSAGE, null, options, options[0]);
+        if (choice == 0) {
+            try {
+                editor.print();
+            } catch (Exception ex) {
+                JOptionPane.showMessageDialog(this, "Không thể in hóa đơn: " + ex.getMessage(), "Lỗi in ấn", JOptionPane.ERROR_MESSAGE);
+            }
+        }
+    }
+
+    private void huyHoaDonDangChon() {
+        if (!BaoVeQuyen.yeuCau(this, Entity.QuyenTruyCap.Quyen.HD_HUY)) return;
+        int row = table.getSelectedRow();
+        if (row < 0) {
+            JOptionPane.showMessageDialog(this, "Vui lòng chọn một hóa đơn trong bảng để hủy!", "Chưa chọn hóa đơn", JOptionPane.WARNING_MESSAGE);
+            return;
+        }
+        int modelRow = table.convertRowIndexToModel(row);
+        if (modelRow < 0 || modelRow >= dsHienTai.size()) return;
+        HoaDon hd = dsHienTai.get(modelRow);
+        int confirm = JOptionPane.showConfirmDialog(this,
+                "Xác nhận hủy hóa đơn [" + hd.getMaHD() + "] của khách " + hd.getTenKH() + "?\n"
+                + "Lưu ý: Hóa đơn bán lẻ sẽ hoàn tồn kho 1 lần; hóa đơn sửa chữa sẽ mở lại phiếu sửa chữa ở trạng thái hoàn thành.",
+                "Xác nhận hủy hóa đơn", JOptionPane.YES_NO_OPTION, JOptionPane.WARNING_MESSAGE);
+        if (confirm != JOptionPane.YES_OPTION) return;
+        boolean ok = kho.huyHoaDon(hd.getMaHD());
+        if (ok) {
+            JOptionPane.showMessageDialog(this, "Đã hủy hóa đơn [" + hd.getMaHD() + "] thành công!", "Thành công", JOptionPane.INFORMATION_MESSAGE);
+            napBang();
+        } else {
+            String loi = DAO.ThanhToan_DAO.getLoiGanNhat();
+            JOptionPane.showMessageDialog(this,
+                    (loi != null && !loi.isBlank()) ? loi : "Không thể hủy hóa đơn này.",
+                    "Không thể hủy hóa đơn", JOptionPane.WARNING_MESSAGE);
+        }
     }
 
     private String dong(String label, String value) {

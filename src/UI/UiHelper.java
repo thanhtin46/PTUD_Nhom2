@@ -373,17 +373,54 @@ public final class UiHelper {
      * @param onSelect Callback khi người dùng chọn hoặc nhấn Enter (có thể null)
      */
     /**
-     * So sánh theo số mã tự nhiên (ví dụ KH001 < KH002 < KH010 < KH101).
+     * So sánh theo tiền tố chữ và số mã tự nhiên (ví dụ DV001 < PT001 < PT002 < PT010 < PT101).
      */
     public static int soSanhTuNhien(String ma1, String ma2) {
         if (ma1 == null) return ma2 == null ? 0 : -1;
         if (ma2 == null) return 1;
+        String s1 = ma1.trim();
+        String s2 = ma2.trim();
+        String p1 = s1.replaceAll("[0-9]+$", "");
+        String p2 = s2.replaceAll("[0-9]+$", "");
+        int cmpPrefix = p1.compareToIgnoreCase(p2);
+        if (cmpPrefix != 0) return cmpPrefix;
         try {
-            long num1 = Long.parseLong(ma1.replaceAll("[^0-9]", ""));
-            long num2 = Long.parseLong(ma2.replaceAll("[^0-9]", ""));
-            return Long.compare(num1, num2);
-        } catch (Exception e) {
-            return ma1.compareToIgnoreCase(ma2);
+            String d1 = s1.substring(p1.length());
+            String d2 = s2.substring(p2.length());
+            if (!d1.isEmpty() && !d2.isEmpty()) {
+                return Long.compare(Long.parseLong(d1), Long.parseLong(d2));
+            }
+        } catch (Exception ignored) {}
+        return s1.compareToIgnoreCase(s2);
+    }
+
+    /**
+     * Khôi phục danh sách gốc của Searchable ComboBox (nếu đang bị lọc) và chọn giá trị mong muốn.
+     */
+    @SuppressWarnings("unchecked")
+    public static void chonMucComboBox(JComboBox<String> cbo, String giaTri) {
+        if (cbo == null) return;
+        Object raw = cbo.getClientProperty("dsGocSearchable");
+        Object adj = cbo.getClientProperty("isAdjustingSearchable");
+        boolean[] adjusting = (adj instanceof boolean[]) ? (boolean[]) adj : null;
+        if (adjusting != null) adjusting[0] = true;
+        try {
+            if (raw instanceof java.util.List<?> dsGoc && cbo.getItemCount() < dsGoc.size()) {
+                cbo.setModel(new DefaultComboBoxModel<>(dsGoc.stream().map(String::valueOf).toArray(String[]::new)));
+            }
+            if (giaTri != null) {
+                cbo.setSelectedItem(giaTri);
+                if (cbo.isEditable() && cbo.getEditor().getEditorComponent() instanceof JTextField tf) {
+                    tf.setText(giaTri);
+                }
+            } else if (cbo.getItemCount() > 0) {
+                cbo.setSelectedIndex(0);
+                if (cbo.isEditable() && cbo.getEditor().getEditorComponent() instanceof JTextField tf) {
+                    tf.setText(String.valueOf(cbo.getItemAt(0)));
+                }
+            }
+        } finally {
+            if (adjusting != null) adjusting[0] = false;
         }
     }
 
@@ -395,6 +432,18 @@ public final class UiHelper {
 
         trangTriInput(editor);
         final boolean[] isAdjusting = {false};
+        final String[] lastNotified = {cbo.getSelectedItem() != null ? String.valueOf(cbo.getSelectedItem()) : ""};
+        cbo.putClientProperty("dsGocSearchable", dsGoc);
+        cbo.putClientProperty("isAdjustingSearchable", isAdjusting);
+
+        Runnable notifyIfChanged = () -> {
+            if (onSelect == null) return;
+            String cur = cbo.getSelectedItem() != null ? String.valueOf(cbo.getSelectedItem()) : editor.getText().trim();
+            if (!cur.equals(lastNotified[0])) {
+                lastNotified[0] = cur;
+                onSelect.run();
+            }
+        };
 
         editor.addKeyListener(new java.awt.event.KeyAdapter() {
             @Override
@@ -426,13 +475,12 @@ public final class UiHelper {
                     }
                     if (matched != null) {
                         isAdjusting[0] = true;
+                        cbo.setModel(new DefaultComboBoxModel<>(dsGoc.toArray(new String[0])));
                         cbo.setSelectedItem(matched);
                         editor.setText(matched);
                         isAdjusting[0] = false;
                     }
-                    if (onSelect != null) {
-                        onSelect.run();
-                    }
+                    notifyIfChanged.run();
                     return;
                 }
 
@@ -473,32 +521,42 @@ public final class UiHelper {
         editor.addFocusListener(new java.awt.event.FocusAdapter() {
             @Override
             public void focusLost(java.awt.event.FocusEvent e) {
-                if (isAdjusting[0]) return;
+                if (isAdjusting[0] || e.isTemporary() || cbo.isPopupVisible()) return;
                 String text = editor.getText().trim();
+                if (text.startsWith("-- Không tìm thấy")) {
+                    text = "";
+                    editor.setText("");
+                }
+                if (text.isEmpty()) {
+                    isAdjusting[0] = true;
+                    cbo.setModel(new DefaultComboBoxModel<>(dsGoc.toArray(new String[0])));
+                    cbo.setSelectedItem(null);
+                    editor.setText("");
+                    isAdjusting[0] = false;
+                    notifyIfChanged.run();
+                    return;
+                }
                 String matched = null;
-                if (!text.isEmpty()) {
-                    for (String item : dsGoc) {
-                        if (item.equalsIgnoreCase(text)) {
-                            matched = item;
-                            break;
-                        }
+                for (String item : dsGoc) {
+                    if (item.equalsIgnoreCase(text)) {
+                        matched = item;
+                        break;
                     }
-                    if (matched == null && cbo.getModel().getSize() == 1) {
-                        String top = cbo.getModel().getElementAt(0);
-                        if (top != null && !top.startsWith("-- Không tìm thấy")) {
-                            matched = top;
-                        }
+                }
+                if (matched == null && cbo.getModel().getSize() == 1) {
+                    String top = cbo.getModel().getElementAt(0);
+                    if (top != null && !top.startsWith("-- Không tìm thấy")) {
+                        matched = top;
                     }
                 }
                 if (matched != null) {
                     isAdjusting[0] = true;
+                    cbo.setModel(new DefaultComboBoxModel<>(dsGoc.toArray(new String[0])));
                     cbo.setSelectedItem(matched);
                     editor.setText(matched);
                     isAdjusting[0] = false;
                 }
-                if (onSelect != null) {
-                    onSelect.run();
-                }
+                notifyIfChanged.run();
             }
         });
 
@@ -506,18 +564,26 @@ public final class UiHelper {
             @Override
             public void popupMenuWillBecomeVisible(javax.swing.event.PopupMenuEvent e) {
                 if (isAdjusting[0]) return;
-                if (cbo.getItemCount() < dsGoc.size() && !editor.hasFocus()) {
+                boolean dangBiKhetThongBao = cbo.getItemCount() == 1
+                        && cbo.getItemAt(0) != null
+                        && cbo.getItemAt(0).startsWith("-- Không tìm thấy");
+                if (cbo.getItemCount() < dsGoc.size() || dangBiKhetThongBao) {
                     String selected = editor.getText().trim();
                     isAdjusting[0] = true;
                     cbo.setModel(new DefaultComboBoxModel<>(dsGoc.toArray(new String[0])));
-                    if (!selected.isEmpty()) {
+                    boolean khop = false;
+                    if (!selected.isEmpty() && !selected.startsWith("-- Không tìm thấy")) {
                         for (String item : dsGoc) {
                             if (item.equalsIgnoreCase(selected)) {
                                 cbo.setSelectedItem(item);
                                 editor.setText(item);
+                                khop = true;
                                 break;
                             }
                         }
+                    }
+                    if (!khop && !selected.startsWith("-- Không tìm thấy")) {
+                        editor.setText(selected);
                     }
                     isAdjusting[0] = false;
                 }
@@ -527,8 +593,19 @@ public final class UiHelper {
         });
 
         cbo.addActionListener(e -> {
-            if (!isAdjusting[0] && onSelect != null) {
-                onSelect.run();
+            if (!isAdjusting[0]) {
+                Object sel = cbo.getSelectedItem();
+                if (sel != null && String.valueOf(sel).startsWith("-- Không tìm thấy")) {
+                    isAdjusting[0] = true;
+                    cbo.setSelectedItem(null);
+                    editor.setText("");
+                    isAdjusting[0] = false;
+                    return;
+                }
+                if (onSelect != null) {
+                    lastNotified[0] = sel != null ? String.valueOf(sel) : "";
+                    onSelect.run();
+                }
             }
         });
     }

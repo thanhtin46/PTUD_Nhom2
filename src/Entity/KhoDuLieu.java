@@ -246,7 +246,7 @@ public class KhoDuLieu {
 
         // Chỉ kiểm tra lịch sửa chữa cho nhân viên sửa chữa
         NhanVien nvCheck = timNhanVienTheoMa(maNV);
-        if (nvCheck != null && Entity.QuyenTruyCap.vaiTro(nvCheck.getVaiTro()) != Entity.QuyenTruyCap.VaiTro.SUA_CHUA) {
+        if (nvCheck != null && Entity.QuyenTruyCap.vaiTro(nvCheck) != Entity.QuyenTruyCap.VaiTro.SUA_CHUA && Entity.QuyenTruyCap.vaiTro(nvCheck.getVaiTro()) != Entity.QuyenTruyCap.VaiTro.SUA_CHUA) {
             return null;
         }
 
@@ -374,16 +374,16 @@ public class KhoDuLieu {
     }
 
     public java.util.List<ChiTietDichVu> layChiTietTheoPhieu(String soPhieu) {
-        if (soPhieu == null) return new java.util.ArrayList<>();
+        if (soPhieu == null || soPhieu.trim().isEmpty()) return new java.util.ArrayList<>();
         String key = soPhieu.trim();
-        if (chiTietTheoPhieu.containsKey(key)) {
-            return chiTietTheoPhieu.get(key);
-        }
-        // Thử tìm theo CSDL
-        java.util.List<ChiTietDichVu> fromDB = duLieuDAO.layChiTietTheoPhieu(key);
-        if (!fromDB.isEmpty()) {
+        // Khi có kết nối SQL Server, luôn đọc dữ liệu mới nhất từ CSDL để tránh cache cũ/rỗng
+        if (ConnectDB.ConnectDB.getInstance().getConnection() != null) {
+            java.util.List<ChiTietDichVu> fromDB = duLieuDAO.layChiTietTheoPhieu(key);
             chiTietTheoPhieu.put(key, fromDB);
             return fromDB;
+        }
+        if (chiTietTheoPhieu.containsKey(key)) {
+            return chiTietTheoPhieu.get(key);
         }
         return new java.util.ArrayList<>();
     }
@@ -421,14 +421,16 @@ public class KhoDuLieu {
             dongBoTuSQLServer();
             ghiNhatKy("Thu ngân", "Thu ngân", "Hủy hóa đơn", NhatKyHeThong.WARN, "Hủy hóa đơn [" + maHD + "] (Đã cập nhật SQL Server)");
             return true;
-        } else {
-            // Trường hợp offline / không kết nối SQL Server
-            for (HoaDon hd : hoaDons) {
-                if (maHD.equalsIgnoreCase(hd.getMaHD())) {
-                    hd.setTrangThai(HoaDon.DA_HUY);
-                    ghiNhatKy("Thu ngân", "Thu ngân", "Hủy hóa đơn", NhatKyHeThong.WARN, "Hủy hóa đơn [" + maHD + "] (Lưu bộ nhớ tạm)");
-                    return true;
-                }
+        }
+        // Nếu đang kết nối SQL Server mà DAO trả về false (ví dụ bị chặn nghiệp vụ hoặc đã hủy), KHÔNG tự đổi trạng thái RAM
+        if (ConnectDB.ConnectDB.getInstance().getConnection() != null) {
+            return false;
+        }
+        for (HoaDon hd : hoaDons) {
+            if (maHD.equalsIgnoreCase(hd.getMaHD())) {
+                hd.setTrangThai(HoaDon.DA_HUY);
+                ghiNhatKy("Thu ngân", "Thu ngân", "Hủy hóa đơn", NhatKyHeThong.WARN, "Hủy hóa đơn [" + maHD + "] (Lưu bộ nhớ tạm)");
+                return true;
             }
         }
         return false;
@@ -466,7 +468,7 @@ public class KhoDuLieu {
     public boolean themNhanVien(NhanVien actor, NhanVien nv, String sdt) {
         boolean dbOk = nhanVienDAO.themNhanVien(actor, nv, sdt);
         if (!dbOk) return false;
-        nhanViens.add(nv);
+        dongBoTuSQLServer();
         ghiNhatKy("Quản lý", "Quản lý", "Thêm nhân viên", NhatKyHeThong.INFO,
                 "Thêm nhân sự [" + nv.getMaNV() + "] " + nv.getHoTen() + " - " + nv.getVaiTro() + (dbOk ? " (Đã lưu vào SQL Server)" : " (Lưu bộ nhớ)"));
         return dbOk;
@@ -475,7 +477,7 @@ public class KhoDuLieu {
     public boolean capNhatNhanVien(NhanVien actor, NhanVien nv) {
         boolean dbOk = nhanVienDAO.capNhatNhanVien(actor, nv);
         if (!dbOk) return false;
-        nhanViens.replaceAll(cu -> cu.getMaNV().equals(nv.getMaNV()) ? nv : cu);
+        dongBoTuSQLServer();
         ghiNhatKy("Quản lý", "Quản lý", "Cập nhật nhân viên", NhatKyHeThong.INFO,
                 "Cập nhật nhân sự [" + nv.getMaNV() + "] " + nv.getHoTen() + (dbOk ? " (Đã lưu vào SQL Server)" : " (Lưu bộ nhớ)"));
         return dbOk;
@@ -485,7 +487,7 @@ public class KhoDuLieu {
         NhanVien nv = timNhanVienTheoMa(maNV);
         boolean dbOk = nhanVienDAO.capNhatTrangThaiTaiKhoan(actor, maNV, trangThaiMoi);
         if (!dbOk) return false;
-        if (nv != null) nv.setTrangThai(trangThaiMoi);
+        dongBoTuSQLServer();
         ghiNhatKy("Quản lý", "Quản lý", "Đổi trạng thái tài khoản", NhatKyHeThong.WARN,
                 "Đổi trạng thái [" + maNV + "] -> " + trangThaiMoi + (dbOk ? " (Đã lưu vào SQL Server)" : " (Lưu bộ nhớ)"));
         return dbOk;
@@ -495,12 +497,8 @@ public class KhoDuLieu {
         NhanVien nv = timNhanVienTheoMa(maNV);
         String ten = nv != null ? nv.getHoTen() : maNV;
         boolean dbOk = nhanVienDAO.xoaNhanVien(actor, maNV);
-        // Nếu xóa cứng được trong DB thì bỏ khỏi list, nếu DB chuyển sang thôi việc thì cập nhật lại trạng thái
         if (dbOk) {
-            NhanVien nvSau = timNhanVienTheoMa(maNV);
-            if (nvSau != null) {
-                nvSau.setTrangThai(NhanVien.NGUNG);
-            }
+            dongBoTuSQLServer();
         }
         ghiNhatKy("Quản lý", "Quản lý", "Xóa/Ngưng nhân sự", NhatKyHeThong.WARN,
                 "Xử lý thôi việc/xóa hồ sơ [" + maNV + "] " + ten + (dbOk ? " (Đã cập nhật SQL Server)" : " (Lưu bộ nhớ)"));
@@ -647,8 +645,8 @@ public class KhoDuLieu {
                 }
             }
         }
-        // Trả về phụ tùng đầu tiên nếu không tìm thấy
-        return !phuTungs.isEmpty() ? phuTungs.get(0) : null;
+        // Không trả về phụ tùng đầu bảng nếu không khớp thực sự
+        return null;
     }
 
     public void dongBoPhuTungTuDB() {

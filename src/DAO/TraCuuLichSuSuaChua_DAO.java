@@ -257,12 +257,13 @@ public class TraCuuLichSuSuaChua_DAO {
                 .append("JOIN PhuongTien pt ON tn.soVIN = pt.soVIN ")
                 .append("LEFT JOIN PhieuSuaChua sc ON sc.maPTN = tn.maPTN ")
                 .append("LEFT JOIN NhanVien ktv ON sc.maNV = ktv.maNV ")
-                // Hóa đơn: giữ cách liên kết theo khách hàng và ngày tiếp nhận của CSDL hiện tại.
+                // Hóa đơn: ưu tiên liên kết trực tiếp qua soPhieuSC, chỉ fallback ngày khi bản ghi cũ chưa có soPhieuSC.
                 .append("OUTER APPLY (")
                 .append("    SELECT TOP 1 h.maHD, h.tienDichVu, h.tienPhuTung, h.tongTien, h.trangThai, h.hinhThucThanhToan ")
                 .append("    FROM HoaDon h ")
-                .append("    WHERE h.maKH = tn.maKH AND h.ngayLap = CAST(tn.ngayTN AS DATE) ")
-                .append("    ORDER BY h.maHD DESC ")
+                .append("    WHERE (h.soPhieuSC = sc.maPSC) ")
+                .append("       OR (h.soPhieuSC IS NULL AND h.maKH = tn.maKH AND h.ngayLap = CAST(tn.ngayTN AS DATE)) ")
+                .append("    ORDER BY CASE WHEN h.soPhieuSC = sc.maPSC THEN 0 ELSE 1 END, h.maHD DESC ")
                 .append(") hd ")
                 // Khi chưa có hóa đơn, lấy tiền công trực tiếp từ chi tiết công việc.
                 .append("OUTER APPLY (")
@@ -323,10 +324,10 @@ public class TraCuuLichSuSuaChua_DAO {
         // 2. Lọc trạng thái tiến độ
         if (locTrangThai != null && !locTrangThai.isEmpty() && !"TAT_CA".equalsIgnoreCase(locTrangThai)) {
             switch (locTrangThai.toUpperCase()) {
-                case "HOAN_THANH" -> sb.append("AND (sc.trangThai LIKE '%HOAN_THANH%' OR sc.trangThai LIKE N'%Hoàn thành%') ");
+                case "HOAN_THANH" -> sb.append("AND (sc.trangThai LIKE '%HOAN_THANH%' OR sc.trangThai LIKE N'%Hoàn thành%' OR sc.trangThai = 'DA_THANH_TOAN') ");
                 case "DANG_SUA" -> sb.append("AND (sc.trangThai LIKE '%DANG_SUA%' OR sc.trangThai LIKE N'%Đang sửa%') ");
-                case "CHO_SUA" -> sb.append("AND (sc.trangThai LIKE '%CHO_SUA%' OR sc.trangThai LIKE N'%Chờ sửa%' OR sc.trangThai LIKE '%DA_PHAN_CONG%') ");
-                case "CHO_PHU_TUNG" -> sb.append("AND (sc.trangThai LIKE '%CHO_PHU_TUNG%' OR sc.trangThai LIKE N'%Chờ phụ tùng%') ");
+                case "CHO_SUA", "CHO_PHU_TUNG" -> sb.append("AND (sc.trangThai LIKE '%CHO_SUA%' OR sc.trangThai LIKE '%CHO_PHU_TUNG%' OR sc.trangThai LIKE N'%Chờ sửa%' OR sc.trangThai LIKE N'%Chờ phụ tùng%' OR sc.trangThai LIKE '%DA_PHAN_CONG%') ");
+                case "CHO_KTV" -> sb.append("AND (sc.trangThai LIKE '%CHO_KTV%' OR sc.trangThai LIKE N'%Chờ KTV%') ");
                 case "CHO_TIEP_NHAN" -> sb.append("AND (sc.maPSC IS NULL OR tn.trangThaiXe LIKE '%CHO_TIEP_NHAN%' OR tn.trangThaiXe LIKE N'%Chờ tiếp nhận%') ");
             }
         }

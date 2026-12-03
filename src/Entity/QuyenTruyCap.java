@@ -75,11 +75,11 @@ public final class QuyenTruyCap {
         if (vt != VaiTro.KHONG_RO) return vt;
 
         // Dự phòng nếu chuỗi vai trò có từ khóa viết tắt hoặc biến thể
-        if (v.contains("quan") || v.contains("giam doc") || v.contains("admin")) return VaiTro.QUAN_LY;
-        if (v.contains("tiep") || v.contains("tan") || v.contains("le tan")) return VaiTro.TIEP_TAN;
-        if (v.contains("sua") || v.contains("chua") || v.contains("ktv") || v.contains("thuat")) return VaiTro.SUA_CHUA;
-        if (v.contains("kho")) return VaiTro.KHO;
-        if (v.contains("ngan") || v.contains("thu") || v.contains("toan")) return VaiTro.THU_NGAN;
+        if (v.contains("quan ly") || v.contains("giam doc") || v.contains("admin") || v.contains("dieu hanh") || v.contains("chu xuong")) return VaiTro.QUAN_LY;
+        if (v.contains("tiep") || v.contains("tan") || v.contains("le tan") || v.contains("co van")) return VaiTro.TIEP_TAN;
+        if (v.contains("sua") || v.contains("chua") || v.contains("ktv") || v.contains("thuat") || v.contains("tho") || v.contains("may") || v.contains("gam") || v.contains("dien") || v.contains("son") || v.contains("bao duong") || v.contains("hoc viec") || v.contains("dong co")) return VaiTro.SUA_CHUA;
+        if (v.contains("kho") || v.contains("vat tu") || v.contains("thu kho")) return VaiTro.KHO;
+        if (v.contains("ngan") || v.contains("thu") || v.contains("toan") || v.contains("tai chinh")) return VaiTro.THU_NGAN;
 
         // Dự phòng thô dựa trên chuỗi gốc s (nếu chuỗi s vẫn còn dính mojibake chưa khử hết)
         String sLower = s.toLowerCase(Locale.ROOT);
@@ -92,8 +92,29 @@ public final class QuyenTruyCap {
         return VaiTro.KHONG_RO;
     }
 
+    public static VaiTro vaiTro(NhanVien nv) {
+        if (nv == null) return VaiTro.KHONG_RO;
+        VaiTro vt = vaiTro(nv.getVaiTro());
+        if (vt != VaiTro.KHONG_RO) return vt;
+        if (nv.getBoPhan() != null) {
+            String bp = Normalizer.normalize(nv.getBoPhan(), Normalizer.Form.NFD)
+                    .replaceAll("\\p{M}", "").replace('đ', 'd').replace('Đ', 'D').toLowerCase(Locale.ROOT);
+            if (bp.contains("sua chua") || bp.contains("xuo") || bp.contains("dien") || bp.contains("ky thuat")) return VaiTro.SUA_CHUA;
+            if (bp.contains("kho") || bp.contains("vat tu")) return VaiTro.KHO;
+            if (bp.contains("tiep tan") || bp.contains("co van")) return VaiTro.TIEP_TAN;
+            if (bp.contains("tai chinh") || bp.contains("ke toan") || bp.contains("thu ngan")) return VaiTro.THU_NGAN;
+            if (bp.contains("dieu hanh") || bp.contains("giam doc") || bp.contains("quan ly")) return VaiTro.QUAN_LY;
+        }
+        return VaiTro.KHONG_RO;
+    }
+
     public static Set<Quyen> macDinh(String role) {
-        return switch(vaiTro(role)) {
+        return macDinh(vaiTro(role));
+    }
+
+    public static Set<Quyen> macDinh(VaiTro vt) {
+        if (vt == null) return EnumSet.noneOf(Quyen.class);
+        return switch(vt) {
             case QUAN_LY -> EnumSet.allOf(Quyen.class);
             case TIEP_TAN -> EnumSet.of(Quyen.KH_XEM,Quyen.KH_SUA,Quyen.XE_XEM,Quyen.XE_SUA,Quyen.TIEP_NHAN,Quyen.LICH_SU,Quyen.BAO_HANH,Quyen.THANH_TOAN,Quyen.HD_XEM);
             case SUA_CHUA -> EnumSet.of(Quyen.SC,Quyen.TIEN_DO,Quyen.LICH_SU,Quyen.KHO_XEM);
@@ -104,46 +125,48 @@ public final class QuyenTruyCap {
     }
 
     public static boolean co(NhanVien n, Quyen q) {
-        if(n==null || !n.dangHoatDong() || vaiTro(n.getVaiTro())==VaiTro.KHONG_RO)return false;
-        if(macDinh(n.getVaiTro()).contains(q))return true;
+        if (n == null || !n.dangHoatDong()) return false;
+        VaiTro vt = vaiTro(n);
+        if (vt == VaiTro.KHONG_RO) return false;
+        if (macDinh(vt).contains(q)) return true;
         // Quản trị tài khoản và cấp quyền chỉ dành cho vai trò quản lý.
-        if(q==Quyen.PHAN_QUYEN || q==Quyen.NHAN_VIEN || q==Quyen.CAU_HINH)return false;
-        return n.getCacQuyen()!=null && Arrays.asList(n.getCacQuyen()).contains(q.name());
+        if (q == Quyen.PHAN_QUYEN || q == Quyen.NHAN_VIEN || q == Quyen.CAU_HINH) return false;
+        return n.getCacQuyen() != null && Arrays.asList(n.getCacQuyen()).contains(q.name());
     }
 
     public static String chuanTrang(String s) {
         if(s==null)return "";
         String raw = giaiMaMojibake(s).trim();
         String v = Normalizer.normalize(raw, Normalizer.Form.NFD)
-                .replaceAll("\\p{M}", "").replace('đ','d').replace('Đ','D').toLowerCase(Locale.ROOT).trim();
+                .replaceAll("\\p{M}", "").replace('đ','d').replace('Đ','D')
+                .replace('–', '-').replace('—', '-').toLowerCase(Locale.ROOT).trim();
         return switch(v) {
             case "trang chu", "tong quan" -> "Trang chủ";
-            case "admin hub", "quan tri he thong (admin)" -> "Admin Hub";
-            case "quan ly khach hang", "khach hang" -> "Quản lý khách hàng";
+            case "admin hub", "quan tri he thong (admin)", "quan tri he thong" -> "Admin Hub";
+            case "quan ly khach hang", "khach hang", "danh sach khach hang" -> "Quản lý khách hàng";
             case "tra cuu khach hang" -> "Tra cứu khách hàng";
             case "lich su sua chua" -> "Lịch sử sửa chữa";
-            case "quan ly phuong tien", "phuong tien" -> "Quản lý phương tiện";
+            case "quan ly phuong tien", "phuong tien", "danh sach phuong tien" -> "Quản lý phương tiện";
             case "tra cuu phuong tien" -> "Tra cứu phương tiện";
             case "lap phieu tiep nhan", "phieu tiep nhan" -> "Lập phiếu tiếp nhận";
             case "tra cuu phieu tiep nhan" -> "Tra cứu phiếu tiếp nhận";
-            case "lap phieu sua chua", "phieu sua chua", "phan cong ktv" -> "Lập phiếu sửa chữa";
-            case "cap nhat tien do" -> "Cập nhật tiến độ";
-            case "dieu hanh sua chua" -> "Điều hành sửa chữa";
+            case "lap phieu sua chua", "phieu sua chua", "sua chua", "phan cong ktv" -> "Lập phiếu sửa chữa";
+            case "cap nhat tien do", "tra cuu phieu sua chua" -> "Cập nhật tiến độ";
             case "tra cuu lich su sua chua" -> "Tra cứu lịch sử sửa chữa";
-            case "lap hoa don", "hoa don", "ban le phu tung", "lap hoa don ban hang" -> "Lập hóa đơn";
+            case "lap hoa don", "hoa don", "thanh toan hoa don", "ban le phu tung", "lap hoa don ban hang", "hoa don ban hang" -> "Lập hóa đơn";
             case "tra cuu hoa don" -> "Tra cứu hóa đơn";
-            case "quan ly phu tung", "kho phu tung" -> "Quản lý phụ tùng";
+            case "quan ly phu tung", "kho phu tung", "danh sach phu tung" -> "Quản lý phụ tùng";
             case "nhap kho" -> "Nhập kho";
             case "theo doi cho nhap" -> "Theo dõi chờ nhập";
             case "xuat kho" -> "Xuất kho";
-            case "lich su nhap xuat kho" -> "Lịch sử nhập xuất kho";
+            case "lich su nhap xuat kho", "theo doi lich su nhap xuat", "lich su nhap xuat" -> "Lịch sử nhập xuất kho";
             case "bao cao ton kho" -> "Báo cáo tồn kho";
             case "lap phieu bao hanh", "bao hanh" -> "Lập phiếu bảo hành";
-            case "tra cuu phieu bao hanh" -> "Tra cứu phiếu bảo hành";
+            case "tra cuu phieu bao hanh", "tra cuu bao hanh", "quan ly bao hanh" -> "Tra cứu phiếu bảo hành";
             case "quan ly nhan vien", "nhan vien" -> "Quản lý nhân viên";
-            case "phan quyen", "phan quyen nguoi dung" -> "Phân quyền";
-            case "thong ke doanh thu", "bao cao - thong ke", "bao cao doanh thu" -> "Thống kê doanh thu";
-            case "xu huong doanh thu (duong)" -> "Xu hướng doanh thu (Đường)";
+            case "phan quyen", "phan quyen nguoi dung", "tra cuu nhan vien" -> "Phân quyền";
+            case "thong ke doanh thu", "bao cao - thong ke", "bao cao thong ke", "bao cao doanh thu", "theo thang", "theo nam" -> "Thống kê doanh thu";
+            case "xu huong doanh thu (duong)", "bieu do duong xu huong" -> "Xu hướng doanh thu (Đường)";
             default -> s.trim();
         };
     }
@@ -159,7 +182,6 @@ public final class QuyenTruyCap {
             Map.entry("Tra cứu phiếu tiếp nhận", Quyen.TIEP_NHAN),
             Map.entry("Lập phiếu sửa chữa", Quyen.SC),
             Map.entry("Cập nhật tiến độ", Quyen.TIEN_DO),
-            Map.entry("Điều hành sửa chữa", Quyen.PHAN_CONG),
             Map.entry("Tra cứu lịch sử sửa chữa", Quyen.LICH_SU),
             Map.entry("Lập hóa đơn", Quyen.THANH_TOAN),
             Map.entry("Lập hóa đơn bán hàng", Quyen.THANH_TOAN),

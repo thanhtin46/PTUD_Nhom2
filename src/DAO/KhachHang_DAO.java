@@ -326,7 +326,12 @@ public class KhachHang_DAO {
             autoCommitGoc = con.getAutoCommit();
             con.setAutoCommit(false);
 
-            // 1. Xóa ChiTietHoaDon liên quan đến các hóa đơn của khách hàng
+            // 1. Xóa ChiTietDichVuHoaDon và ChiTietHoaDon liên quan đến các hóa đơn của khách hàng
+            try (PreparedStatement ps = con.prepareStatement(
+                    "DELETE FROM ChiTietDichVuHoaDon WHERE maHD IN (SELECT maHD FROM HoaDon WHERE maKH = ?)")) {
+                ps.setString(1, maKH);
+                ps.executeUpdate();
+            }
             try (PreparedStatement ps = con.prepareStatement(
                     "DELETE FROM ChiTietHoaDon WHERE maHD IN (SELECT maHD FROM HoaDon WHERE maKH = ?)")) {
                 ps.setString(1, maKH);

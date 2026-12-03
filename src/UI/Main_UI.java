@@ -54,7 +54,7 @@ public class Main_UI extends JFrame {
     private static final Color DUONG_KE = new Color(241, 245, 249);
 
     public Main_UI(NhanVien nv, ArrayList<NhanVien> danhSachNhanVien) {
-        this.nhanVienHienTai = new NhanVien(nv.getMaNV(),nv.getHoTen(),nv.getTaiKhoan(),nv.getMatKhau(),nv.getVaiTro(),nv.getTrangThai(),nv.getCacQuyen()==null?null:nv.getCacQuyen().clone());
+        this.nhanVienHienTai = new NhanVien(nv);
         this.danhSachNhanVien = danhSachNhanVien;
         instance = this;
 
@@ -614,21 +614,7 @@ public class Main_UI extends JFrame {
         }
 
         boolean coQuyen(NhanVien nv) {
-            if (vaiTro != null && !vaiTro.isEmpty()) {
-                if (nv == null || nv.getVaiTro() == null) return false;
-                if (QuyenTruyCap.vaiTro(nv.getVaiTro()) != QuyenTruyCap.VaiTro.QUAN_LY) {
-                    String vt = boDau(nv.getVaiTro());
-                    boolean vaiTroKhop = false;
-                    for (String r : vaiTro.split(",")) {
-                        String rChuan = boDau(r.trim());
-                        if (!rChuan.isEmpty() && (vt.contains(rChuan) || rChuan.contains(vt))) {
-                            vaiTroKhop = true;
-                            break;
-                        }
-                    }
-                    if (!vaiTroKhop) return false;
-                }
-            }
+            if (nv == null || !nv.dangHoatDong()) return false;
             if (laNhom()) return danhSachCon.stream().anyMatch(c -> c.coQuyen(nv));
             return QuyenTruyCap.moTrang(nv, ten);
         }
@@ -725,12 +711,20 @@ public class Main_UI extends JFrame {
                     if (rs.next()) xk = rs.getInt(1);
                 } catch (Exception ignored) {}
 
-                // 2. Thông báo hóa đơn (xe sửa xong / hoàn thành chờ lập hóa đơn thanh toán)
+                // 2. Thông báo hóa đơn (xe đã sửa xong, có chi tiết chi phí, chưa thanh toán)
                 try (Statement s = con.createStatement();
                      ResultSet rs = s.executeQuery(
                          "SELECT COUNT(*) FROM PhieuTiepNhan ptn " +
-                         "WHERE ptn.trangThaiXe IN (N'Hoàn thành', N'Đang sửa') " +
-                         "AND NOT EXISTS (SELECT 1 FROM HoaDon hd WHERE hd.maKH = ptn.maKH AND hd.trangThai IN ('DA_THANH_TOAN', N'Đã thanh toán'))")) {
+                         "JOIN PhieuSuaChua psc ON psc.maPTN = ptn.maPTN " +
+                         "WHERE psc.trangThai IN ('HOAN_THANH', 'DA_HOAN_THANH', 'CHO_THANH_TOAN', N'Hoàn thành') " +
+                         "AND (EXISTS (SELECT 1 FROM ChiTietSuaChua ct WHERE ct.maPSC = psc.maPSC) " +
+                         "     OR EXISTS (SELECT 1 FROM ChiTietCongViecSuaChua cv WHERE cv.maPSC = psc.maPSC)) " +
+                         "AND NOT EXISTS (" +
+                         "    SELECT 1 FROM HoaDon hd " +
+                         "    WHERE hd.trangThai IN ('DA_THANH_TOAN', N'Đã thanh toán') " +
+                         "      AND (hd.soPhieuSC = psc.maPSC " +
+                         "           OR (hd.soPhieuSC IS NULL AND hd.maKH = ptn.maKH AND hd.maHD = 'HD' + SUBSTRING(psc.maPSC, 3, 20)))" +
+                         ")")) {
                     if (rs.next()) hd = rs.getInt(1);
                 } catch (Exception ignored) {}
             }

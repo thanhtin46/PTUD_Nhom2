@@ -41,21 +41,19 @@ public class PhieuSuaChua_DAO {
     private void kiemTraPhieu(Connection con, String maPSC, String maNV) throws SQLException {
         // Giữ khóa trong lúc thay chi tiết, tránh đổi phân công hoặc xuất kho xen giữa.
         try (PreparedStatement ps = con.prepareStatement(
-                "SELECT maNV FROM PhieuSuaChua WITH (UPDLOCK, HOLDLOCK) WHERE maPSC=?")) {
+                "SELECT maNV, trangThai FROM PhieuSuaChua WITH (UPDLOCK, HOLDLOCK) WHERE maPSC=?")) {
             ps.setString(1, maPSC);
             try (ResultSet rs = ps.executeQuery()) {
                 boolean tonTai = rs.next();
-                if (tonTai && maNV != null && !maNV.equals(rs.getString("maNV")))
-                    throw new SQLException("Phiếu không thuộc phạm vi được giao.");
-            }
-        }
-        try (PreparedStatement ps = con.prepareStatement(
-                "SELECT COUNT(*) FROM PhieuXuatKho WITH (UPDLOCK, HOLDLOCK) WHERE maPSC=?")) {
-            ps.setString(1, maPSC);
-            try (ResultSet rs = ps.executeQuery()) {
-                rs.next();
-                if (rs.getInt(1) > 0)
-                    throw new SQLException("Phiếu đã xuất kho. Không thể ghi đè danh sách phụ tùng.");
+                if (tonTai) {
+                    String tt = rs.getString("trangThai");
+                    if ("DA_THANH_TOAN".equalsIgnoreCase(tt) || "DA_HUY".equalsIgnoreCase(tt)) {
+                        throw new SQLException("Phiếu sửa chữa đã thanh toán hoặc đã hủy, không thể chỉnh sửa.");
+                    }
+                    if (maNV != null && !maNV.equals(rs.getString("maNV"))) {
+                        throw new SQLException("Phiếu không thuộc phạm vi được giao.");
+                    }
+                }
             }
         }
     }
@@ -96,7 +94,8 @@ public class PhieuSuaChua_DAO {
             ngayHoanThanhDuKien = ?,
             maPTN = ?,
             ghiChu = ?,
-            trangThai = ?
+            trangThai = ?,
+            gioHenGiao = ?
         WHERE maPSC = ?
         """;
 
@@ -113,7 +112,8 @@ public class PhieuSuaChua_DAO {
             ps.setString(5, d.getMaTiepNhan());
             ps.setString(6, d.getGhiChu());
             ps.setString(7, d.getTrangThai() != null ? d.getTrangThai() : "CHO_SUA");
-            ps.setString(8, maPSC);
+            ps.setString(8, d.getGioHen());
+            ps.setString(9, maPSC);
 
             soDong = ps.executeUpdate();
         }
@@ -132,9 +132,10 @@ public class PhieuSuaChua_DAO {
                 ngayHoanThanhDuKien,
                 trangThai,
                 maPTN,
-                ghiChu
+                ghiChu,
+                gioHenGiao
             )
-            VALUES (?, ?, ?, ?, SYSDATETIME(), ?, ?, ?, ?)
+            VALUES (?, ?, ?, ?, SYSDATETIME(), ?, ?, ?, ?, ?)
             """;
 
             try (PreparedStatement ps = con.prepareStatement(sqlInsert)) {
@@ -151,6 +152,7 @@ public class PhieuSuaChua_DAO {
                 ps.setString(6, d.getTrangThai() != null ? d.getTrangThai() : "CHO_SUA");
                 ps.setString(7, d.getMaTiepNhan());
                 ps.setString(8, d.getGhiChu());
+                ps.setString(9, d.getGioHen());
 
                 ps.executeUpdate();
             }
@@ -168,6 +170,38 @@ public class PhieuSuaChua_DAO {
     }
 
     private void luuPhuTung(Connection con, String maPSC, DuLieuPhieuSuaChua d) throws SQLException {
+        // Kiểm tra số lượng đã xuất thực tế theo từng phụ tùng: không cho giảm thấp hơn số đã xuất
+        java.util.Map<String, Integer> daXuatMap = new java.util.HashMap<>();
+        String sqlDaXuat = "SELECT cpx.maPT, SUM(cpx.soLuongXuat) AS daXuat " +
+                "FROM PhieuXuatKho px " +
+                "JOIN ChiTietPhieuXuatKho cpx ON px.maPhieuXuat = cpx.maPhieuXuat " +
+                "WHERE px.maPSC = ? AND px.trangThai NOT IN ('DA_HUY', N'Đã hủy') " +
+                "GROUP BY cpx.maPT";
+        try (PreparedStatement psDX = con.prepareStatement(sqlDaXuat)) {
+            psDX.setString(1, maPSC);
+            try (ResultSet rsDX = psDX.executeQuery()) {
+                while (rsDX.next()) {
+                    int slDX = rsDX.getInt("daXuat");
+                    if (slDX > 0) {
+                        daXuatMap.put(rsDX.getString("maPT"), slDX);
+                    }
+                }
+            }
+        }
+        if (!daXuatMap.isEmpty()) {
+            java.util.Map<String, Integer> moiMap = new java.util.HashMap<>();
+            for (ChiTietDichVu ct : d.getPhuTungs()) {
+                moiMap.merge(ct.getMaPT(), ct.getSoLuong(), Integer::sum);
+            }
+            for (java.util.Map.Entry<String, Integer> e : daXuatMap.entrySet()) {
+                int slMoi = moiMap.getOrDefault(e.getKey(), 0);
+                if (slMoi < e.getValue()) {
+                    throw new SQLException("Phụ tùng [" + e.getKey() + "] đã xuất kho " + e.getValue()
+                            + ", không thể giảm hoặc xóa xuống còn " + slMoi + ".");
+                }
+            }
+        }
+
         try (PreparedStatement ps = con.prepareStatement("DELETE FROM ChiTietSuaChua WHERE maPSC=?")) {
             ps.setString(1, maPSC);
             ps.executeUpdate();

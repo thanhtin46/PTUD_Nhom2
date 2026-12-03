@@ -37,6 +37,7 @@ public class LapPhieuSuaChua_UI extends JPanel {
     private static String pscCanMoLai = null;
     // Đánh dấu đang nạp lại phiếu sửa chữa có sẵn
     private boolean dangNapPhieuSuaChua = false;
+    private boolean dangMoPhieuCu = false;
 
     public static void datPSCCanMoLai(String maPSC) {
         pscCanMoLai = maPSC;
@@ -132,17 +133,18 @@ public class LapPhieuSuaChua_UI extends JPanel {
         // Nạp dữ liệu ban đầu
         kho.dongBoTuSQLServer();
         napDuLieuTiepNhan();
-        napDuLieuPhuTung();
         napDuLieuKtv();
+        napDuLieuPhuTung();
 
         // Ưu tiên mở lại phiếu sửa chữa đã lưu từ màn hình xuất kho
         if (pscCanMoLai != null && !pscCanMoLai.isBlank()) {
             String maCanMo = pscCanMoLai;
             pscCanMoLai = null;
-
+            dangMoPhieuCu = true;
             napPhieuSuaChuaTuCSDL(maCanMo);
 
         } else if (phieuCanChonSan != null) {
+            dangMoPhieuCu = true;
             chonPhieuTiepNhan(phieuCanChonSan);
             phieuCanChonSan = null;
 
@@ -150,6 +152,23 @@ public class LapPhieuSuaChua_UI extends JPanel {
 
         tinhToanTaiChinh();
         xuLyThayDoiTrangThai();
+
+        addAncestorListener(new javax.swing.event.AncestorListener() {
+            @Override public void ancestorAdded(javax.swing.event.AncestorEvent event) {
+                if (dangMoPhieuCu) {
+                    return;
+                }
+                String selPTN = cboPhieuTN.getSelectedItem() != null ? String.valueOf(cboPhieuTN.getSelectedItem()) : null;
+                String maPTN = (selPTN != null && selPTN.contains(" - ")) ? selPTN.split(" - ")[0].trim() : null;
+                napDuLieuTiepNhan(maPTN);
+                if (maPTN != null) {
+                    chonPhieuTiepNhan(maPTN);
+                }
+                napDuLieuKtv();
+            }
+            @Override public void ancestorRemoved(javax.swing.event.AncestorEvent event) {}
+            @Override public void ancestorMoved(javax.swing.event.AncestorEvent event) {}
+        });
     }
 
     private void setupPhimTat() {
@@ -179,7 +198,7 @@ public class LapPhieuSuaChua_UI extends JPanel {
         right.setOpaque(false);
 
         JButton btnHoanThanh = UiHelper.nut("Hoàn thành", UiIcon.of(UiIcon.CHECK, 15), UiHelper.XANH_LA, e -> hoanThanhPhieuSuaChua());
-        JButton btnIn = UiHelper.nut("In phiếu", UiIcon.of(UiIcon.PRINT, 15), new Color(13, 148, 136), e -> {});
+        JButton btnIn = UiHelper.nut("In phiếu", UiIcon.of(UiIcon.PRINT, 15), new Color(13, 148, 136), e -> inPhieuSuaChua());
         JButton btnLamMoi = UiHelper.nut("Làm mới (F5)", UiIcon.of(UiIcon.REFRESH, 15), UiHelper.XAM, e -> lamMoi());
         JButton btnTraCuu = UiHelper.nut("Tra cứu", UiIcon.of(UiIcon.SEARCH, 15), UiHelper.XANH_DAM, e -> {
             Main_UI mainUI = Main_UI.getInstance();
@@ -302,7 +321,7 @@ public class LapPhieuSuaChua_UI extends JPanel {
         cboKtvPhuTrach.addActionListener(e -> xuLyChonKtv());
 
         cboTienDo = new JComboBox<>(new String[]{
-                "Chờ phụ tùng", "Chờ KTV"
+                "Chờ phụ tùng", "Chờ KTV", "Đang sửa"
         });
         cboTienDo.setFont(new Font("Segoe UI", Font.BOLD, 13));
         cboTienDo.setBackground(Color.WHITE);
@@ -340,6 +359,17 @@ public class LapPhieuSuaChua_UI extends JPanel {
                     }
                 }
             } catch (SQLException ignored) {}
+        }
+        if (maPTN != null && maPTN.toUpperCase().startsWith("TN")) {
+            String candidate = "SC" + maPTN.substring(2);
+            if (con != null) {
+                try (PreparedStatement ps = con.prepareStatement("SELECT 1 FROM PhieuSuaChua WHERE maPSC = ?")) {
+                    ps.setString(1, candidate);
+                    try (ResultSet rs = ps.executeQuery()) {
+                        if (!rs.next()) return candidate;
+                    }
+                } catch (SQLException ignored) {}
+            }
         }
         return sinhMaPSCMoi();
     }
@@ -617,7 +647,6 @@ public class LapPhieuSuaChua_UI extends JPanel {
         cboPhuTung.setFont(UiHelper.FONT_BT);
         cboPhuTung.setBackground(Color.WHITE);
         cboPhuTung.setPreferredSize(new Dimension(100, 36));
-        cboPhuTung.addActionListener(e -> capNhatGiaPhuTungDangChon());
 
         JPanel pnlNhapPT = new JPanel(new FlowLayout(FlowLayout.RIGHT, 6, 0));
         pnlNhapPT.setOpaque(false);
@@ -654,18 +683,11 @@ public class LapPhieuSuaChua_UI extends JPanel {
 
     private boolean kiemTraDaXuatKho(String maPSC) {
         if (maPSC == null || maPSC.isBlank()) return false;
-        try (Connection con = ConnectDB.getInstance().getConnection();
-             PreparedStatement ps = con.prepareStatement(
-                     "SELECT TOP 1 trangThai FROM PhieuXuatKho WHERE maPSC = ?")) {
-            ps.setString(1, maPSC.trim());
-            try (ResultSet rs = ps.executeQuery()) {
-                if (rs.next()) {
-                    String tt = rs.getString("trangThai");
-                    return tt != null && tt.trim().equalsIgnoreCase("Đã xuất");
-                }
-            }
-        } catch (SQLException ignored) {}
-        return false;
+        try {
+            return pxkDAO.daXuatKhoChoPSC(maPSC.trim());
+        } catch (SQLException ex) {
+            return false;
+        }
     }
 
     private void xuLyThayDoiTrangThai() {
@@ -679,7 +701,7 @@ public class LapPhieuSuaChua_UI extends JPanel {
             NhanVien ktvRanh = null;
             for (NhanVien nv : kho.getNhanViens()) {
                 if (!nv.dangHoatDong()) continue;
-                if (Entity.QuyenTruyCap.vaiTro(nv.getVaiTro()) != Entity.QuyenTruyCap.VaiTro.SUA_CHUA) continue;
+                if (Entity.QuyenTruyCap.vaiTro(nv) != Entity.QuyenTruyCap.VaiTro.SUA_CHUA && Entity.QuyenTruyCap.vaiTro(nv.getVaiTro()) != Entity.QuyenTruyCap.VaiTro.SUA_CHUA) continue;
                 String lich = kho.layThongTinLichSuaChuaKtv(nv.getMaNV(), selPTN);
                 if (lich == null && ktvRanh == null) {
                     ktvRanh = nv;
@@ -751,7 +773,11 @@ public class LapPhieuSuaChua_UI extends JPanel {
                 "   OR maPTN = ? " +
                 "   OR ('TN' + SUBSTRING(?, 3, 18)) = maPTN";
 
-        try (Connection con = ConnectDB.getInstance().getConnection()) {
+        try {
+            Connection con = ConnectDB.getInstance().getConnection();
+            if (con == null) {
+                throw new SQLException("Không có kết nối CSDL!");
+            }
             try (PreparedStatement ps = con.prepareStatement(sqlCapNhat)) {
                 ps.setString(1, maPSC);
                 ps.executeUpdate();
@@ -784,13 +810,17 @@ public class LapPhieuSuaChua_UI extends JPanel {
 
         String sqlPSC = """
     SELECT maPSC, maPTN, maNV, soVIN,
-           ngayBD, ngayHoanThanhDuKien,
+           ngayBD, ngayHoanThanhDuKien, gioHenGiao,
            trangThai, ghiChu
     FROM PhieuSuaChua
     WHERE maPSC = ?
 """;
 
-        try (Connection con = ConnectDB.getInstance().getConnection()) {
+        try {
+            Connection con = ConnectDB.getInstance().getConnection();
+            if (con == null) {
+                throw new SQLException("Không có kết nối CSDL!");
+            }
 
             String maNV;
             String maPTN;
@@ -841,7 +871,12 @@ public class LapPhieuSuaChua_UI extends JPanel {
                     if (ngayHen != null) {
                         txtNgayHenGiao.setText(ngayHen.toLocalDate().format(
                                 DateTimeFormatter.ofPattern("dd/MM/yyyy")));
-                        // CSDL hiện lưu ngày kiểu DATE nên giờ cũ không được lưu lại.
+                    }
+                    String gioHen = rs.getString("gioHenGiao");
+                    if (gioHen != null && !gioHen.trim().isEmpty()) {
+                        txtGioHenGiao.setText(gioHen.trim());
+                    } else {
+                        txtGioHenGiao.setText("Chưa có giờ");
                     }
                 }
             }
@@ -997,7 +1032,7 @@ public class LapPhieuSuaChua_UI extends JPanel {
         lblTienPhuTung.setFont(new Font("Segoe UI", Font.BOLD, 13));
         lblTienPhuTung.setForeground(new Color(71, 85, 105));
 
-        lblTienVat = new JLabel("VAT (8%): 0 đ");
+        lblTienVat = new JLabel("VAT (0%): 0 đ");
         lblTienVat.setFont(new Font("Segoe UI", Font.BOLD, 13));
         lblTienVat.setForeground(new Color(100, 116, 139));
 
@@ -1034,9 +1069,7 @@ public class LapPhieuSuaChua_UI extends JPanel {
         Set<String> set = new HashSet<>();
         Connection con = ConnectDB.getInstance().getConnection();
         if (con != null) {
-            String sql = "SELECT DISTINCT maPTN FROM PhieuSuaChua WHERE maPTN IS NOT NULL AND maPTN <> '' " +
-                         "UNION " +
-                         "SELECT DISTINCT ('TN' + SUBSTRING(maPSC, 3, 20)) FROM PhieuSuaChua WHERE maPSC LIKE 'SC%'";
+            String sql = "SELECT DISTINCT maPTN FROM PhieuSuaChua WHERE maPTN IS NOT NULL AND maPTN <> '' AND trangThai NOT IN ('DA_HUY', N'\u0110\u00e3 h\u1ee7y')";
             try (Statement s = con.createStatement();
                  ResultSet rs = s.executeQuery(sql)) {
                 while (rs.next()) {
@@ -1057,6 +1090,7 @@ public class LapPhieuSuaChua_UI extends JPanel {
     }
 
     private void napDuLieuTiepNhan(String maPTNDangMo) {
+        kho.dongBoTuSQLServer();
         cboPhieuTN.removeAllItems();
         cboPhieuTN.addItem("-- Chọn phiếu tiếp nhận sửa chữa --");
 
@@ -1101,6 +1135,7 @@ public class LapPhieuSuaChua_UI extends JPanel {
     }
 
     private void napDuLieuKtv() {
+        kho.dongBoTuSQLServer();
         cboKtvPhuTrach.removeAllItems();
         cboKtvPhuTrach.addItem("-- Chọn kỹ thuật viên phụ trách --");
         String selPTN = (cboPhieuTN != null && cboPhieuTN.getSelectedIndex() > 0)
@@ -1108,7 +1143,7 @@ public class LapPhieuSuaChua_UI extends JPanel {
         for (NhanVien nv : kho.getNhanViens()) {
             if (!nv.dangHoatDong()) continue;
             // Chỉ lấy Nhân viên sửa chữa (KTV xưởng), không lấy Quản lý, Tiếp tân, Thu ngân, Thủ kho
-            if (Entity.QuyenTruyCap.vaiTro(nv.getVaiTro()) != Entity.QuyenTruyCap.VaiTro.SUA_CHUA) {
+            if (Entity.QuyenTruyCap.vaiTro(nv) != Entity.QuyenTruyCap.VaiTro.SUA_CHUA && Entity.QuyenTruyCap.vaiTro(nv.getVaiTro()) != Entity.QuyenTruyCap.VaiTro.SUA_CHUA) {
                 continue;
             }
             String lich = kho.layThongTinLichSuaChuaKtv(nv.getMaNV(), selPTN);
@@ -1242,16 +1277,18 @@ public class LapPhieuSuaChua_UI extends JPanel {
     }
 
     private void capNhatGiaPhuTungDangChon() {
-        int idx = cboPhuTung.getSelectedIndex();
-        if (idx <= 0) {
+        Object rawSel = cboPhuTung.getSelectedItem();
+        String sel = rawSel != null ? String.valueOf(rawSel).trim() : "";
+        if (sel.isEmpty() || sel.startsWith("--") || !sel.contains(" - ")) {
             lblGiaPT.setText("0 đ");
             return;
         }
-        String sel = String.valueOf(cboPhuTung.getSelectedItem());
         String maPT = sel.split(" - ")[0].trim();
         PhuTung pt = kho.timPhuTung(maPT);
         if (pt != null) {
             lblGiaPT.setText(UiHelper.tien(pt.getDonGia()) + " đ");
+        } else {
+            lblGiaPT.setText("0 đ");
         }
     }
 
@@ -1288,8 +1325,13 @@ public class LapPhieuSuaChua_UI extends JPanel {
         }
 
         String ktv = (String) cboKtvPhuTrach.getSelectedItem();
-        if (ktv == null || ktv.startsWith("--")) ktv = "Chưa phân công";
-        else if (ktv.contains(" - ")) ktv = ktv.split(" - ")[1];
+        if (ktv == null || ktv.startsWith("--")) {
+            ktv = "Chưa phân công";
+        } else {
+            if (ktv.contains(" - ")) ktv = ktv.split(" - ")[1];
+            int idxTrangThai = ktv.indexOf(" [");
+            if (idxTrangThai > 0) ktv = ktv.substring(0, idxTrangThai).trim();
+        }
 
         int stt = modelCongViec.getRowCount() + 1;
         modelCongViec.addRow(new Object[]{stt, ten, ktv, UiHelper.tien(gia), "✕"});
@@ -1300,9 +1342,10 @@ public class LapPhieuSuaChua_UI extends JPanel {
 
 
     private void themPhuTung() {
-        int idx = cboPhuTung.getSelectedIndex();
+        Object rawSel = cboPhuTung.getSelectedItem();
+        String sel = rawSel != null ? String.valueOf(rawSel).trim() : "";
 
-        if (idx <= 0) {
+        if (sel.isEmpty() || sel.startsWith("--") || !sel.contains(" - ")) {
             JOptionPane.showMessageDialog(
                     this, "Vui lòng chọn phụ tùng từ kho!",
                     "Nhắc nhở", JOptionPane.WARNING_MESSAGE
@@ -1310,7 +1353,6 @@ public class LapPhieuSuaChua_UI extends JPanel {
             return;
         }
 
-        String sel = String.valueOf(cboPhuTung.getSelectedItem());
         String maPT = sel.split(" - ")[0].trim();
         PhuTung pt = kho.timPhuTung(maPT);
 
@@ -1419,12 +1461,12 @@ public class LapPhieuSuaChua_UI extends JPanel {
             } catch (Exception ignored) {}
         }
 
-        long vat = (long) ((tongCong + tongPT) * 0.08);
+        long vat = 0;
         long tongTatCa = tongCong + tongPT + vat;
 
         lblTienCong.setText("Tiền công: " + UiHelper.tien(tongCong) + " đ");
         lblTienPhuTung.setText("Phụ tùng: " + UiHelper.tien(tongPT) + " đ");
-        lblTienVat.setText("VAT (8%): " + UiHelper.tien(vat) + " đ");
+        lblTienVat.setText("VAT (0%): " + UiHelper.tien(vat) + " đ");
         lblTongChiPhi.setText(UiHelper.tien(tongTatCa) + " VNĐ");
     }
 
@@ -1486,7 +1528,7 @@ public class LapPhieuSuaChua_UI extends JPanel {
 
         if (maNV != null) {
             NhanVien nvChon = kho.timNhanVienTheoMa(maNV);
-            if (nvChon == null || Entity.QuyenTruyCap.vaiTro(nvChon.getVaiTro()) != Entity.QuyenTruyCap.VaiTro.SUA_CHUA) {
+            if (nvChon == null || (Entity.QuyenTruyCap.vaiTro(nvChon) != Entity.QuyenTruyCap.VaiTro.SUA_CHUA && Entity.QuyenTruyCap.vaiTro(nvChon.getVaiTro()) != Entity.QuyenTruyCap.VaiTro.SUA_CHUA)) {
                 JOptionPane.showMessageDialog(this,
                         "Chỉ được phân công công việc cho Nhân viên sửa chữa (Kỹ thuật viên)!",
                         "Kỹ thuật viên không hợp lệ",
@@ -1529,7 +1571,36 @@ public class LapPhieuSuaChua_UI extends JPanel {
         }
 
         boolean coPhuTung = modelPhuTung.getRowCount() > 0;
-        boolean daXuatKho = kiemTraDaXuatKho(maPSC);
+        boolean daXuatKho = false;
+        try {
+            java.util.List<ChiTietDichVu> phuTungsCheck = new java.util.ArrayList<>();
+            for (int i = 0; i < modelPhuTung.getRowCount(); i++) {
+                phuTungsCheck.add(new ChiTietDichVu("Phụ tùng",
+                        String.valueOf(modelPhuTung.getValueAt(i, 1)),
+                        String.valueOf(modelPhuTung.getValueAt(i, 2)),
+                        String.valueOf(modelPhuTung.getValueAt(i, 3)),
+                        Integer.parseInt(String.valueOf(modelPhuTung.getValueAt(i, 4))),
+                        docSoTien(modelPhuTung.getValueAt(i, 5))));
+            }
+            if (!coPhuTung) {
+                daXuatKho = true;
+            } else if (maPSC != null && !maPSC.isBlank()) {
+                java.util.Map<String, Integer> daXuatMap = pxkDAO.laySoLuongDaXuatTheoPSC(maPSC);
+                java.util.Map<String, Integer> yeuCauMap = new java.util.HashMap<>();
+                for (ChiTietDichVu ct : phuTungsCheck) {
+                    yeuCauMap.merge(ct.getMaPT(), ct.getSoLuong(), Integer::sum);
+                }
+                daXuatKho = !yeuCauMap.isEmpty();
+                for (java.util.Map.Entry<String, Integer> entry : yeuCauMap.entrySet()) {
+                    if (daXuatMap.getOrDefault(entry.getKey(), 0) < entry.getValue()) {
+                        daXuatKho = false;
+                        break;
+                    }
+                }
+            }
+        } catch (Exception ex) {
+            daXuatKho = false;
+        }
 
         String trangThaiLuu;
         if (maNV == null) {
@@ -1558,7 +1629,7 @@ public class LapPhieuSuaChua_UI extends JPanel {
                         docSoTien(modelCongViec.getValueAt(i, 3))));
             }
             Entity.DuLieuPhieuSuaChua duLieu = new Entity.DuLieuPhieuSuaChua(
-                    maPTN, maNV, ngayHen.toLocalDate(), txtGhiChu.getText(), trangThaiLuu, phuTungs, congViecs);
+                    maPTN, maNV, ngayHen.toLocalDate(), txtGioHenGiao.getText().trim(), txtGhiChu.getText(), trangThaiLuu, phuTungs, congViecs);
             maPSC = new Service.SuaChuaService().luu(BaoVeQuyen.hienTai(), duLieu);
             kho.dongBoTuSQLServer();
             Main_UI.lamMoiThongBao();
@@ -1568,15 +1639,15 @@ public class LapPhieuSuaChua_UI extends JPanel {
             return;
         }
 
-        // Tự động chuyển đơn xuất phụ tùng nếu phiếu có phụ tùng chưa xuất
+        // Bắt buộc chuyển đơn xuất phụ tùng nếu phiếu có phụ tùng chưa xuất kho
         if (coPhuTung && !daXuatKho) {
             XuatKho_UI.datPSCCanChon(maPSC);
             Main_UI mainUI = Main_UI.getInstance();
             if (mainUI != null && mainUI.coQuyenTrang("Xuất kho")) {
                 JOptionPane.showMessageDialog(
                         this,
-                        "Đã lưu phiếu sửa chữa " + maPSC + " thành công.\n" +
-                                "Hệ thống tự động chuyển sang đơn xuất phụ tùng để thực hiện xuất kho.",
+                        "Đã lưu phiếu sửa chữa " + maPSC + " thành công (Trạng thái: Chờ phụ tùng).\n" +
+                                "Hệ thống tự động chuyển sang màn hình Xuất kho để thực hiện xuất vật tư phụ tùng.",
                         "Chuyển đơn xuất phụ tùng",
                         JOptionPane.INFORMATION_MESSAGE
                 );
@@ -1584,16 +1655,63 @@ public class LapPhieuSuaChua_UI extends JPanel {
             } else {
                 JOptionPane.showMessageDialog(
                         this,
-                        "Đã lưu phiếu sửa chữa " + maPSC + " và chuyển yêu cầu xuất phụ tùng tới bộ phận kho."
+                        "Đã lưu phiếu sửa chữa " + maPSC + " thành công (Trạng thái: Chờ phụ tùng).\n" +
+                                "Đã chuyển yêu cầu xuất phụ tùng tới bộ phận kho.",
+                        "Lưu thành công",
+                        JOptionPane.INFORMATION_MESSAGE
                 );
             }
             return;
         }
 
-        // Nếu phiếu không có phụ tùng hoặc phụ tùng đã xuất kho hoàn tất -> Hoàn tất phiếu sửa chữa
-        hoanTatSauKhiXuat(maPSC);
+        // Nếu không có phụ tùng hoặc phụ tùng đã xuất kho: lưu ở trạng thái Đang sửa (hoặc Chờ KTV)
+        String ttThongBao = (maNV == null) ? "Chờ KTV" : "Đang sửa";
+        JOptionPane.showMessageDialog(
+                this,
+                "Đã lưu phiếu sửa chữa " + maPSC + " thành công (Trạng thái: " + ttThongBao + ").\n" +
+                        "Kỹ thuật viên sẽ tiến hành sửa chữa và cập nhật hoàn tất tại màn hình 'Cập nhật tiến độ'.",
+                "Lưu thành công",
+                JOptionPane.INFORMATION_MESSAGE
+        );
     }
+    private void inPhieuSuaChua() {
+        StringBuilder sb = new StringBuilder();
+        sb.append("PHIẾU SỬA CHỮA PHƯƠNG TIỆN\n");
+        sb.append("========================================\n");
+        sb.append("Mã phiếu SC: ").append(maPSC).append("\n");
+        sb.append("Phiếu tiếp nhận: ").append(cboPhieuTN.getSelectedItem()).append("\n");
+        sb.append("Biển số xe: ").append(lblBienSoXe.getText()).append(" | Xe: ").append(lblHangXeDongXe.getText()).append("\n");
+        sb.append("Khách hàng: ").append(lblKhachHang.getText()).append("\n");
+        sb.append("KTV phụ trách: ").append(cboKtvPhuTrach.getSelectedItem()).append("\n");
+        sb.append("Hẹn giao: ").append(txtNgayHenGiao.getText()).append(" ").append(txtGioHenGiao.getText()).append("\n\n");
+        sb.append("1. Công việc:\n");
+        for (int i = 0; i < modelCongViec.getRowCount(); i++) {
+            sb.append("  - ").append(modelCongViec.getValueAt(i, 1)).append(" (").append(modelCongViec.getValueAt(i, 2))
+              .append("): ").append(modelCongViec.getValueAt(i, 3)).append(" đ\n");
+        }
+        sb.append("\n2. Phụ tùng:\n");
+        for (int i = 0; i < modelPhuTung.getRowCount(); i++) {
+            sb.append("  - ").append(modelPhuTung.getValueAt(i, 1)).append(" - ").append(modelPhuTung.getValueAt(i, 2))
+              .append(" x").append(modelPhuTung.getValueAt(i, 4)).append(": ").append(modelPhuTung.getValueAt(i, 6)).append(" đ\n");
+        }
+        sb.append("\n").append(lblTienCong.getText()).append(" | ").append(lblTienPhuTung.getText())
+          .append("\nTỔNG CHI PHÍ DỰ KIẾN: ").append(lblTongChiPhi.getText()).append("\n");
+
+        JTextArea ta = new JTextArea(sb.toString(), 18, 52);
+        ta.setEditable(false);
+        ta.setFont(new Font("Consolas", Font.PLAIN, 12));
+        Object[] opts = {"In phiếu", "Đóng"};
+        int ch = JOptionPane.showOptionDialog(this, new JScrollPane(ta), "Xem trước & In phiếu sửa chữa",
+                JOptionPane.YES_NO_OPTION, JOptionPane.PLAIN_MESSAGE, null, opts, opts[0]);
+        if (ch == 0) {
+            try { ta.print(); } catch (Exception ex) {
+                JOptionPane.showMessageDialog(this, "Không thể in: " + ex.getMessage(), "Lỗi in", JOptionPane.ERROR_MESSAGE);
+            }
+        }
+    }
+
     private void lamMoi() {
+        dangMoPhieuCu = false;
         this.maPSC = sinhMaPSCMoi();
         if (txtMaPSC != null) {
             txtMaPSC.setText(this.maPSC);
@@ -1616,6 +1734,7 @@ public class LapPhieuSuaChua_UI extends JPanel {
         modelPhuTung.setRowCount(0);
         kho.dongBoTuSQLServer();
         napDuLieuTiepNhan();
+        napDuLieuKtv();
         if (cboPhieuTN != null && cboPhieuTN.getItemCount() > 0) {
             cboPhieuTN.setSelectedIndex(0);
         }

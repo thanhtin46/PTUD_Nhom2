@@ -74,8 +74,21 @@ public class SuaChuaService {
             String sqlKtvRanh = """
                 SELECT nv.maNV, nv.hoTen
                 FROM NhanVien nv
-                WHERE (nv.chucVu LIKE N'%sửa chữa%' OR nv.boPhan LIKE N'%sửa chữa%')
-                  AND nv.trangThai = N'Đang làm việc'
+                WHERE (
+                    LOWER(nv.chucVu) LIKE N'%sửa chữa%'
+                    OR LOWER(nv.chucVu) LIKE '%ktv%'
+                    OR LOWER(nv.chucVu) LIKE N'%kỹ thuật%'
+                    OR LOWER(nv.chucVu) LIKE N'%thợ%'
+                    OR LOWER(nv.chucVu) LIKE N'%máy%'
+                    OR LOWER(nv.chucVu) LIKE N'%gầm%'
+                    OR LOWER(nv.chucVu) LIKE N'%điện%'
+                    OR LOWER(nv.chucVu) LIKE N'%sơn%'
+                    OR LOWER(nv.chucVu) LIKE N'%bảo dưỡng%'
+                    OR LOWER(nv.boPhan) LIKE N'%sửa chữa%'
+                    OR LOWER(nv.boPhan) LIKE N'%xưởng%'
+                    OR LOWER(nv.boPhan) LIKE N'%kỹ thuật%'
+                )
+                  AND (nv.trangThai IS NULL OR nv.trangThai = N'Đang làm việc' OR nv.trangThai = 'DANG_LAM' OR nv.trangThai = 'HOAT_DONG')
                   AND NOT EXISTS (
                       SELECT 1 FROM PhieuSuaChua sc
                       WHERE sc.maNV = nv.maNV
@@ -127,17 +140,7 @@ public class SuaChuaService {
                 }
 
                 if (coPhuTung) {
-                    try (PreparedStatement psXK = con.prepareStatement("SELECT TOP 1 trangThai FROM PhieuXuatKho WHERE maPSC = ?")) {
-                        psXK.setString(1, maPSC);
-                        try (ResultSet rsXK = psXK.executeQuery()) {
-                            if (rsXK.next()) {
-                                String ttXK = rsXK.getString("trangThai");
-                                if (ttXK != null && ttXK.trim().equalsIgnoreCase("Đã xuất")) {
-                                    daXuatKho = true;
-                                }
-                            }
-                        }
-                    }
+                    daXuatKho = new DAO.PhieuXuat_DAO().daXuatKhoChoPSC(maPSC);
                 }
 
                 // Khi KTV được gán vào đơn nhưng đơn đó chưa được xuất phụ tùng thì chuyển trạng thái 'Chờ phụ tùng'

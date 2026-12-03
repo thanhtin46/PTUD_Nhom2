@@ -33,12 +33,16 @@ public class BaoCaoDoanhThu_UI extends JPanel {
         public double tangTruong;
 
         public ThangDoanhThu(String thang, String tenHienThi, int soHoaDon, long tienDichVu, long tienPhuTung) {
+            this(thang, tenHienThi, soHoaDon, tienDichVu, tienPhuTung, tienDichVu + tienPhuTung);
+        }
+
+        public ThangDoanhThu(String thang, String tenHienThi, int soHoaDon, long tienDichVu, long tienPhuTung, long tongThucThu) {
             this.thang = thang;
             this.tenHienThi = tenHienThi;
             this.soHoaDon = soHoaDon;
             this.tienDichVu = tienDichVu;
             this.tienPhuTung = tienPhuTung;
-            this.tongDoanhThu = tienDichVu + tienPhuTung;
+            this.tongDoanhThu = tongThucThu;
         }
     }
 
@@ -167,7 +171,9 @@ public class BaoCaoDoanhThu_UI extends JPanel {
         lblN.setForeground(new Color(71, 85, 105));
         pnlRight.add(lblN);
 
-        cboNam = new JComboBox<>(new Integer[]{2026, 2025, 2024});
+        int namHienTai = LocalDate.now().getYear();
+        Integer[] dsNam = {namHienTai + 1, namHienTai, namHienTai - 1, namHienTai - 2, namHienTai - 3, namHienTai - 4};
+        cboNam = new JComboBox<>(dsNam);
         cboNam.setFont(new Font("Segoe UI", Font.BOLD, 13));
         cboNam.setPreferredSize(new Dimension(85, 34));
         cboNam.setSelectedItem(namChon);
@@ -353,12 +359,6 @@ public class BaoCaoDoanhThu_UI extends JPanel {
         pnlLeft.add(Box.createVerticalStrut(2));
         pnlLeft.add(lblDesc);
 
-        pnlLeft.add(lblTitle);
-        pnlLeft.add(Box.createVerticalStrut(3));
-        pnlLeft.add(lblVal);
-        pnlLeft.add(Box.createVerticalStrut(2));
-        pnlLeft.add(lblDesc);
-
         // Badge huy hiệu bên phải
         JPanel pnlBadge = new JPanel(new GridBagLayout()) {
             @Override
@@ -478,13 +478,13 @@ public class BaoCaoDoanhThu_UI extends JPanel {
         lblTieuDeBang.setForeground(new Color(15, 23, 42));
         pnlTop.add(lblTieuDeBang, BorderLayout.WEST);
 
-        JLabel lblNote = new JLabel("Đơn vị: Việt Nam Đồng (VNĐ) — Đồng bộ tự động theo hóa đơn");
+        JLabel lblNote = new JLabel("Đơn vị: VNĐ — Tiền DV & Phụ tùng: giá niêm yết; Tổng doanh thu: thực thu sau giảm giá");
         lblNote.setFont(new Font("Segoe UI", Font.ITALIC, 12));
         lblNote.setForeground(new Color(100, 116, 139));
         pnlTop.add(lblNote, BorderLayout.EAST);
         card.add(pnlTop, BorderLayout.NORTH);
 
-        String[] cols = {"STT", "Tháng", "Số lượt HĐ", "Doanh thu Dịch vụ", "Doanh thu Phụ tùng", "Tổng doanh thu", "Tỷ trọng (%)", "Tăng trưởng"};
+        String[] cols = {"STT", "Tháng", "Số lượt HĐ", "Tiền dịch vụ (trước giảm)", "Tiền phụ tùng (trước giảm)", "Tổng thực thu (sau giảm)", "Tỷ trọng (%)", "Tăng trưởng"};
         modelBang = new DefaultTableModel(cols, 0) {
             @Override public boolean isCellEditable(int r, int c) { return false; }
         };
@@ -556,6 +556,7 @@ public class BaoCaoDoanhThu_UI extends JPanel {
         long[] dvThang = new long[12];
         long[] ptThang = new long[12];
         int[] hdThang = new int[12];
+        long[] thucThuThang = new long[12];
 
         long tongDoanhThuNamTruoc = 0;
 
@@ -574,6 +575,7 @@ public class BaoCaoDoanhThu_UI extends JPanel {
                     if (thang >= 1 && thang <= 12) {
                         dvThang[thang - 1] += hd.getTienDichVu();
                         ptThang[thang - 1] += hd.getTienPhuTung();
+                        thucThuThang[thang - 1] += hd.getTongTien();
                         hdThang[thang - 1] += 1;
                     }
                 } else if (date.getYear() == namChon - 1) {
@@ -589,7 +591,7 @@ public class BaoCaoDoanhThu_UI extends JPanel {
             long pt = ptThang[i];
             int hd = hdThang[i];
 
-            ThangDoanhThu t = new ThangDoanhThu(th, ten, hd, dv, pt);
+            ThangDoanhThu t = new ThangDoanhThu(th, ten, hd, dv, pt, thucThuThang[i]);
             dsThang.add(t);
 
             tongDoanhThuNam += t.tongDoanhThu;

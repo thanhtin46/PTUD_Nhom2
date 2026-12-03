@@ -472,10 +472,13 @@ public class DanhSachPhuTung_UI extends JPanel {
 
         boolean ok = kho.xoaPhuTung(ma);
         napBang();
-        lamMoi();
-        JOptionPane.showMessageDialog(this,
-                ok ? "Đã xóa phụ tùng [" + ma + "] khỏi CSDL SQL Server!"
-                   : "Đã xóa phụ tùng!");
+        if (ok) {
+            lamMoi();
+            JOptionPane.showMessageDialog(this, "Đã xóa phụ tùng [" + ma + "] khỏi CSDL SQL Server!",
+                    "Thành công", JOptionPane.INFORMATION_MESSAGE);
+        } else {
+            UiHelper.loi(this, "Không thể xóa phụ tùng [" + ma + "] vì đang được sử dụng trong phiếu sửa chữa, phiếu kho hoặc hóa đơn!", null);
+        }
     }
 
     private void lamMoi() {
@@ -484,7 +487,7 @@ public class DanhSachPhuTung_UI extends JPanel {
         txtDonVi.setText("");
         txtTon.setText("0");
         txtGia.setText("");
-        cboLoaiForm.setSelectedIndex(0);
+        UiHelper.chonMucComboBox(cboLoaiForm, PHAN_LOAI_OPTIONS[0]);
         txtMa.setEditable(true);
         table.clearSelection();
     }
@@ -503,14 +506,9 @@ public class DanhSachPhuTung_UI extends JPanel {
         txtGia.setText(model.getValueAt(modelRow, 5).toString().replaceAll("[^0-9]", ""));
         txtMa.setEditable(false);
 
-        // Chọn đúng phân loại trong combo
+        // Chọn đúng phân loại trong combo (khôi phục danh sách gốc trước khi chọn)
         String loai = model.getValueAt(modelRow, 2).toString();
-        for (int i = 0; i < cboLoaiForm.getItemCount(); i++) {
-            if (loai.equalsIgnoreCase(cboLoaiForm.getItemAt(i))) {
-                cboLoaiForm.setSelectedIndex(i);
-                break;
-            }
-        }
+        UiHelper.chonMucComboBox(cboLoaiForm, loai);
     }
 
     private boolean kiemTra(boolean them) {
@@ -551,8 +549,9 @@ public class DanhSachPhuTung_UI extends JPanel {
         }
 
         // 3. Ràng buộc Phân loại
-        if (cboLoaiForm.getSelectedItem() == null || String.valueOf(cboLoaiForm.getSelectedItem()).trim().isEmpty()) {
-            UiHelper.loi(this, "Vui lòng chọn phân loại phụ tùng!", cboLoaiForm);
+        String loaiChon = cboLoaiForm.getSelectedItem() != null ? String.valueOf(cboLoaiForm.getSelectedItem()).trim() : "";
+        if (loaiChon.isEmpty() || loaiChon.startsWith("-- Không tìm thấy")) {
+            UiHelper.loi(this, "Vui lòng chọn phân loại phụ tùng hợp lệ!", cboLoaiForm);
             return false;
         }
 

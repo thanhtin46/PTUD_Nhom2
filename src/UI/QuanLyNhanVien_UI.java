@@ -291,6 +291,7 @@ public class QuanLyNhanVien_UI extends JPanel {
                 "Tất cả bộ phận",
                 "Ban Điều Hành Gara",
                 "Ban Cố Vấn Dịch Vụ",
+                "Tổ Tiếp Nhận Xe",
                 "Xưởng Sửa Chữa Lớn",
                 "Tổ Điện - Điện Tử",
                 "Kho Phụ Tùng & Vật Tư",
@@ -586,10 +587,10 @@ public class QuanLyNhanVien_UI extends JPanel {
                     nv.getMaNV(),
                     nv,
                     nv,
-                    nv.getBacNghe(),
-                    nv.getSoDT(),
-                    nv.getEmail(),
-                    nv.getNgayVaoLam(),
+                    nv.getBacNgheHienThi(),
+                    nv.getSoDTHienThi(),
+                    nv.getEmailHienThi(),
+                    nv.getNgayVaoLamHienThi(),
                     nv,
                     nv.getTrangThai(),
                     nv
@@ -603,7 +604,7 @@ public class QuanLyNhanVien_UI extends JPanel {
         int tong = kho.getNhanViens().size();
         int dangHien = danhSachHienThi.size();
 
-        long dangLam = kho.getNhanViens().stream().filter(NhanVien::dangHoatDong).count();
+        long dangLam = kho.getNhanViens().stream().filter(n -> NhanVien.DANG_LAM.equalsIgnoreCase(n.getTrangThai())).count();
         long nghiPhep = kho.getNhanViens().stream().filter(n -> NhanVien.NGHI_PHEP.equalsIgnoreCase(n.getTrangThai())).count();
         long thuViec = kho.getNhanViens().stream().filter(n -> NhanVien.THU_VIEC.equalsIgnoreCase(n.getTrangThai())).count();
         long thoiViec = kho.getNhanViens().stream().filter(n -> NhanVien.NGUNG.equalsIgnoreCase(n.getTrangThai())).count();
@@ -673,6 +674,7 @@ public class QuanLyNhanVien_UI extends JPanel {
 
         JComboBox<String> cboBoPhanForm = new JComboBox<>(new String[]{
                 "Ban Cố Vấn Dịch Vụ",
+                "Tổ Tiếp Nhận Xe",
                 "Xưởng Sửa Chữa Lớn",
                 "Tổ Điện - Điện Tử",
                 "Kho Phụ Tùng & Vật Tư",
@@ -724,12 +726,47 @@ public class QuanLyNhanVien_UI extends JPanel {
         });
         cboVaiTroTK.setFont(new Font("Segoe UI", Font.PLAIN, 13));
 
+        Runnable dongBoVaiTroVaBoPhan = () -> {
+            String cv = (String) cboChucVu.getSelectedItem();
+            if (cv == null) return;
+            Entity.QuyenTruyCap.VaiTro vt = Entity.QuyenTruyCap.vaiTro(cv);
+            switch (vt) {
+                case SUA_CHUA -> {
+                    cboVaiTroTK.setSelectedItem("Nhân viên sửa chữa");
+                    if (cboBoPhanForm.getSelectedIndex() <= 0) cboBoPhanForm.setSelectedItem("Xưởng Sửa Chữa Lớn");
+                }
+                case TIEP_TAN -> {
+                    cboVaiTroTK.setSelectedItem("Nhân viên tiếp tân");
+                    if (cboBoPhanForm.getSelectedIndex() <= 0) cboBoPhanForm.setSelectedItem("Ban Cố Vấn Dịch Vụ");
+                }
+                case KHO -> {
+                    cboVaiTroTK.setSelectedItem("Nhân viên kho");
+                    cboBoPhanForm.setSelectedItem("Kho Phụ Tùng & Vật Tư");
+                }
+                case THU_NGAN -> {
+                    cboVaiTroTK.setSelectedItem("Nhân viên thu ngân");
+                    cboBoPhanForm.setSelectedItem("Phòng Tài Chính - Kế Toán");
+                }
+                case QUAN_LY -> {
+                    cboVaiTroTK.setSelectedItem("Quản lý");
+                    cboBoPhanForm.setSelectedItem("Ban Điều Hành Gara");
+                }
+                default -> {}
+            }
+        };
+        cboChucVu.addActionListener(e -> dongBoVaiTroVaBoPhan.run());
+        dongBoVaiTroVaBoPhan.run();
+
+        final boolean[] userEditedTk = {false};
+        txtTaiKhoan.addKeyListener(new KeyAdapter() {
+            @Override public void keyTyped(KeyEvent e) { userEditedTk[0] = true; }
+        });
         txtTen.getDocument().addDocumentListener(new DocumentListener() {
             private void updateSug() {
                 String name = txtTen.getText().trim();
                 if (!name.isEmpty()) {
                     String clean = boDauTiengViet(name).toLowerCase().replaceAll("[^a-z0-9]", "");
-                    if (txtTaiKhoan.getText().isEmpty() || txtTaiKhoan.getText().startsWith("nv")) {
+                    if (!userEditedTk[0]) {
                         txtTaiKhoan.setText(clean.length() > 8 ? clean.substring(0, 8) : clean);
                     }
                     if (txtEmail.getText().isEmpty() || txtEmail.getText().contains("@garaauto.vn")) {
@@ -806,8 +843,13 @@ public class QuanLyNhanVien_UI extends JPanel {
             String mk = new String(txtMatKhau.getPassword());
             if (mk.isEmpty()) mk = "123";
             String vaiTro = (String) cboVaiTroTK.getSelectedItem();
+            String vaiTroLuu = (chucVu != null && !chucVu.isBlank()) ? chucVu.trim() : vaiTro;
+            if (Entity.QuyenTruyCap.vaiTro(vaiTroLuu) == Entity.QuyenTruyCap.VaiTro.KHONG_RO && vaiTro != null) {
+                vaiTroLuu = vaiTro;
+            }
 
-            NhanVien nvMoi = new NhanVien(ma, ten, tk, mk, vaiTro, trangThai, null, sdt, email, bacNghe, boPhan, ngayVao);
+            NhanVien nvMoi = new NhanVien(ma, ten, tk, mk, vaiTroLuu, trangThai, null, sdt, email, bacNghe, boPhan, ngayVao);
+            nvMoi.khoiTaoQuyenMacDinh();
             boolean dbOk = kho.themNhanVien(BaoVeQuyen.hienTai(), nvMoi, sdt);
             if (!dbOk) {
                 JOptionPane.showMessageDialog(dlg, "Không thêm được nhân viên. Kiểm tra dữ liệu và kết nối SQL.");
@@ -880,9 +922,10 @@ public class QuanLyNhanVien_UI extends JPanel {
 
         JComboBox<String> cboBoPhanForm = new JComboBox<>(new String[]{
                 "Ban Cố Vấn Dịch Vụ", "Tổ Tiếp Nhận Xe", "Xưởng Sửa Chữa Lớn",
-                "Tổ Điện Điện Tử", "Kho Phụ Tùng & Vật Tư", "Phòng Tài Chính - Kế Toán",
-                "Ban Giám Đốc Điều Hành", "Tổ Học Việc Kỹ Thuật"
+                "Tổ Điện - Điện Tử", "Kho Phụ Tùng & Vật Tư", "Phòng Tài Chính - Kế Toán",
+                "Ban Điều Hành Gara", "Tổ Học Việc Kỹ Thuật"
         });
+        cboBoPhanForm.setEditable(true);
         cboBoPhanForm.setSelectedItem(nv.getBoPhan());
         cboBoPhanForm.setFont(new Font("Segoe UI", Font.PLAIN, 13));
         cboBoPhanForm.setPreferredSize(new Dimension(200, 34));
@@ -919,8 +962,28 @@ public class QuanLyNhanVien_UI extends JPanel {
         JComboBox<String> cboVaiTroTK = new JComboBox<>(new String[]{
                 "Nhân viên tiếp tân", "Nhân viên sửa chữa", "Nhân viên kho", "Nhân viên thu ngân", "Quản lý"
         });
-        cboVaiTroTK.setSelectedItem(nv.getVaiTro());
         cboVaiTroTK.setFont(new Font("Segoe UI", Font.PLAIN, 13));
+        switch (Entity.QuyenTruyCap.vaiTro(nv)) {
+            case SUA_CHUA -> cboVaiTroTK.setSelectedItem("Nhân viên sửa chữa");
+            case TIEP_TAN -> cboVaiTroTK.setSelectedItem("Nhân viên tiếp tân");
+            case KHO -> cboVaiTroTK.setSelectedItem("Nhân viên kho");
+            case THU_NGAN -> cboVaiTroTK.setSelectedItem("Nhân viên thu ngân");
+            case QUAN_LY -> cboVaiTroTK.setSelectedItem("Quản lý");
+            default -> {}
+        }
+        cboChucVu.addActionListener(e -> {
+            String cv = (String) cboChucVu.getSelectedItem();
+            if (cv == null) return;
+            Entity.QuyenTruyCap.VaiTro vt = Entity.QuyenTruyCap.vaiTro(cv);
+            switch (vt) {
+                case SUA_CHUA -> cboVaiTroTK.setSelectedItem("Nhân viên sửa chữa");
+                case TIEP_TAN -> cboVaiTroTK.setSelectedItem("Nhân viên tiếp tân");
+                case KHO -> cboVaiTroTK.setSelectedItem("Nhân viên kho");
+                case THU_NGAN -> cboVaiTroTK.setSelectedItem("Nhân viên thu ngân");
+                case QUAN_LY -> cboVaiTroTK.setSelectedItem("Quản lý");
+                default -> {}
+            }
+        });
 
         int r = 0;
         themDongForm(body, gbc, r++, "Mã nhân viên", txtMa);
@@ -965,7 +1028,14 @@ public class QuanLyNhanVien_UI extends JPanel {
             banSua.setHoTen(ten);
             banSua.setSoDT(txtSdt.getText().trim());
             banSua.setEmail(txtEmail.getText().trim());
-            banSua.setVaiTro((String) cboChucVu.getSelectedItem());
+            String chucVu = (String) cboChucVu.getSelectedItem();
+            String vaiTro = (String) cboVaiTroTK.getSelectedItem();
+            String vaiTroLuu = (chucVu != null && !chucVu.isBlank()) ? chucVu.trim() : vaiTro;
+            if (Entity.QuyenTruyCap.vaiTro(vaiTroLuu) == Entity.QuyenTruyCap.VaiTro.KHONG_RO && vaiTro != null) {
+                vaiTroLuu = vaiTro;
+            }
+            banSua.setVaiTro(vaiTroLuu);
+            banSua.khoiTaoQuyenMacDinh();
             banSua.setBoPhan((String) cboBoPhanForm.getSelectedItem());
             banSua.setBacNghe((String) cboBacNgheForm.getSelectedItem());
             banSua.setNgayVaoLam(txtNgayVao.getText().trim());
@@ -1051,7 +1121,7 @@ public class QuanLyNhanVien_UI extends JPanel {
         pnlName.add(lblName);
         pnlName.add(Box.createVerticalStrut(3));
 
-        JLabel lblRole = new JLabel(nv.getVaiTro() + "  •  " + nv.getBoPhan());
+        JLabel lblRole = new JLabel(nv.getVaiTro() + "  •  " + nv.getBoPhanHienThi());
         lblRole.setFont(new Font("Segoe UI", Font.PLAIN, 13));
         lblRole.setForeground(CHU_PHU);
         pnlName.add(lblRole);
@@ -1071,11 +1141,11 @@ public class QuanLyNhanVien_UI extends JPanel {
         pnlInfo.setBorder(new EmptyBorder(20, 24, 20, 24));
 
         themChiTiet(pnlInfo, "Mã nhân viên:", nv.getMaNV());
-        themChiTiet(pnlInfo, "Số điện thoại:", nv.getSoDT());
-        themChiTiet(pnlInfo, "Email công vụ:", nv.getEmail());
-        themChiTiet(pnlInfo, "Bậc nghề / Trình độ:", nv.getBacNghe());
-        themChiTiet(pnlInfo, "Bộ phận công tác:", nv.getBoPhan());
-        themChiTiet(pnlInfo, "Ngày vào làm:", nv.getNgayVaoLam());
+        themChiTiet(pnlInfo, "Số điện thoại:", nv.getSoDTHienThi());
+        themChiTiet(pnlInfo, "Email công vụ:", nv.getEmailHienThi());
+        themChiTiet(pnlInfo, "Bậc nghề / Trình độ:", nv.getBacNgheHienThi());
+        themChiTiet(pnlInfo, "Bộ phận công tác:", nv.getBoPhanHienThi());
+        themChiTiet(pnlInfo, "Ngày vào làm:", nv.getNgayVaoLamHienThi());
         themChiTiet(pnlInfo, "Tên tài khoản:", nv.getTaiKhoan());
         themChiTiet(pnlInfo, "Vai trò hệ thống:", nv.getVaiTro());
 
@@ -1760,7 +1830,11 @@ public class QuanLyNhanVien_UI extends JPanel {
 
         im.put(KeyStroke.getKeyStroke(KeyEvent.VK_F5, 0), "lamMoi");
         am.put("lamMoi", new AbstractAction() {
-            @Override public void actionPerformed(ActionEvent e) { napBang(); }
+            @Override public void actionPerformed(ActionEvent e) {
+                ConnectDB.getInstance().connect();
+                kho.dongBoTuSQLServer();
+                napBang();
+            }
         });
 
         im.put(KeyStroke.getKeyStroke(KeyEvent.VK_ESCAPE, 0), "boChon");

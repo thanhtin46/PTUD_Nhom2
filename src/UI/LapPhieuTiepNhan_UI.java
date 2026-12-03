@@ -364,7 +364,7 @@ public class LapPhieuTiepNhan_UI extends JPanel {
             UiHelper.loi(this, "Vui lòng nhập yêu cầu / tình trạng sửa chữa của khách!", txtYeuCau);
             return;
         }
-        if (!yeuCau.matches("^[\\p{Lu}][\\p{Ll}\\s\\d,.:;()_/-]*$")) {
+        if (!yeuCau.matches("^[\\p{Lu}][\\p{L}\\s\\d,.:;()_/-]*$")) {
             UiHelper.loi(this, "Yêu cầu của khách không hợp lệ! Chữ cái đầu phải viết hoa và các chữ còn lại viết thường (Ví dụ: Bảo dưỡng thay nhớt động cơ)!", txtYeuCau);
             return;
         }
@@ -473,7 +473,7 @@ public class LapPhieuTiepNhan_UI extends JPanel {
             UiHelper.loi(this, "Vui lòng nhập yêu cầu của khách!", txtYeuCau);
             return;
         }
-        if (!yeuCau.matches("^[\\p{Lu}][\\p{Ll}\\s\\d,.:;()_/-]*$")) {
+        if (!yeuCau.matches("^[\\p{Lu}][\\p{L}\\s\\d,.:;()_/-]*$")) {
             UiHelper.loi(this, "Yêu cầu của khách không hợp lệ! Chữ cái đầu phải viết hoa và các chữ còn lại viết thường (Ví dụ: Bảo dưỡng thay nhớt động cơ)!", txtYeuCau);
             return;
         }
@@ -495,7 +495,8 @@ public class LapPhieuTiepNhan_UI extends JPanel {
         }
 
         // Cập nhật phiếu tiếp nhận qua PhieuTiepNhan_DAO
-        String tienDoHienTai = model.getValueAt(dong, 8) != null ? model.getValueAt(dong, 8).toString() : "Chờ tiếp nhận";
+        Object valTienDo = model.getColumnCount() > 7 ? model.getValueAt(dong, 7) : null;
+        String tienDoHienTai = valTienDo != null ? valTienDo.toString() : "Chờ tiếp nhận";
         PhieuTiepNhan ptn = new PhieuTiepNhan(
                 soPhieu, maKH, hoTen, sdt, bienSo, hang, loai, ngay, yeuCau, tienDoHienTai,
                 nv != null ? nv.getHoTen() : "Tiếp tân", 0
@@ -535,7 +536,7 @@ public class LapPhieuTiepNhan_UI extends JPanel {
         // Xóa an toàn qua PhieuTiepNhan_DAO
         boolean ok = kho.xoaPhieuTiepNhan(soPhieu);
         if (!ok) {
-            JOptionPane.showMessageDialog(this, "Không thể xóa phiếu. Phiếu có thể đang có giao dịch liên quan.");
+            String lyDo = DAO.PhieuTiepNhan_DAO.getLoiXoaGanNhat(); JOptionPane.showMessageDialog(this, (lyDo != null && !lyDo.isBlank()) ? lyDo : "Không thể xóa phiếu. Phiếu có thể đang có giao dịch liên quan.", "Không thể xóa phiếu tiếp nhận", JOptionPane.WARNING_MESSAGE);
             return;
         }
 

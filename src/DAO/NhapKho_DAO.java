@@ -14,7 +14,11 @@ public class NhapKho_DAO {
         try {
             c.setAutoCommit(false);
             if (phieu.getChiTiet().isEmpty()) throw new SQLException("Phiếu không có chi tiết");
-            String supplier = phieu.getNhaCungCap().split(" - ")[0].trim();
+            String rawNcc = phieu.getNhaCungCap() != null ? phieu.getNhaCungCap().trim() : "";
+            if (rawNcc.isEmpty() || rawNcc.startsWith("-- Không tìm thấy")) {
+                throw new SQLException("Nhà cung cấp không hợp lệ");
+            }
+            String supplier = rawNcc.split(" - ")[0].trim();
             String staff = null;
             try (PreparedStatement ps = c.prepareStatement("SELECT TOP 1 maNV FROM NhanVien WHERE maNV=? OR hoTen=? ORDER BY maNV")) {
                 ps.setString(1, phieu.getNguoiLap()); ps.setString(2, phieu.getNguoiLap());

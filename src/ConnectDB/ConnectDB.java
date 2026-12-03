@@ -421,9 +421,25 @@ public class ConnectDB {
                                 "  PRIMARY KEY (maHD, stt), CONSTRAINT FK_CTDVHD_HoaDon FOREIGN KEY (maHD) REFERENCES dbo.HoaDon(maHD));");
             thucThiAnToan(stmt, "IF COL_LENGTH('dbo.ChiTietDichVuHoaDon', 'donViTinh') IS NULL ALTER TABLE dbo.ChiTietDichVuHoaDon ADD donViTinh NVARCHAR(50) NULL CONSTRAINT DF_CTDVHD_DonViTinh DEFAULT N'Lần' WITH VALUES;");
 
-            // HoaDon: Đảm bảo không có FK_HoaDon_PhieuSuaChua và không có cột soPhieuSC
-            thucThiAnToan(stmt, "IF OBJECT_ID('dbo.FK_HoaDon_PhieuSuaChua', 'F') IS NOT NULL ALTER TABLE dbo.HoaDon DROP CONSTRAINT FK_HoaDon_PhieuSuaChua;");
-            thucThiAnToan(stmt, "IF COL_LENGTH('dbo.HoaDon', 'soPhieuSC') IS NOT NULL ALTER TABLE dbo.HoaDon DROP COLUMN soPhieuSC;");
+            // HoaDon: Bao toan cot soPhieuSC, thiet lap khoa ngoai va chi muc doc nhat loc cho hoa don co hieu luc
+            thucThiAnToan(stmt, "IF COL_LENGTH('dbo.HoaDon', 'soPhieuSC') IS NULL ALTER TABLE dbo.HoaDon ADD soPhieuSC VARCHAR(20) NULL;");
+            thucThiAnToan(stmt, "UPDATE dbo.HoaDon SET soPhieuSC = 'SC001' WHERE maHD = 'HD001' AND soPhieuSC IS NULL;");
+            thucThiAnToan(stmt, "UPDATE dbo.HoaDon SET soPhieuSC = 'SC002' WHERE maHD = 'HD002' AND soPhieuSC IS NULL;");
+            thucThiAnToan(stmt, "UPDATE dbo.HoaDon SET soPhieuSC = 'SC120' WHERE maHD = 'HD003' AND soPhieuSC IS NULL;");
+            thucThiAnToan(stmt, "UPDATE dbo.HoaDon SET trangThai = 'DA_HUY', ghiChu = ISNULL(ghiChu, '') + N' (Hoa don trung SC120)' WHERE maHD = 'HD004' AND (soPhieuSC IS NULL OR trangThai <> 'DA_HUY');");
+            thucThiAnToan(stmt, "UPDATE hd SET hd.soPhieuSC = psc.maPSC FROM dbo.HoaDon hd JOIN dbo.PhieuSuaChua psc ON hd.ghiChu LIKE '%' + psc.maPSC + '%' WHERE hd.soPhieuSC IS NULL AND hd.maHD NOT IN ('HD004', 'HD201', 'HD202', 'HD203');");
+            thucThiAnToan(stmt, "IF OBJECT_ID('dbo.FK_HoaDon_PhieuSuaChua', 'F') IS NULL ALTER TABLE dbo.HoaDon ADD CONSTRAINT FK_HoaDon_PhieuSuaChua FOREIGN KEY (soPhieuSC) REFERENCES dbo.PhieuSuaChua(maPSC);");
+            thucThiAnToan(stmt, "IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = 'UQ_HoaDon_soPhieuSC_Active') CREATE UNIQUE NONCLUSTERED INDEX UQ_HoaDon_soPhieuSC_Active ON dbo.HoaDon(soPhieuSC) WHERE soPhieuSC IS NOT NULL AND trangThai <> 'DA_HUY' AND trangThai <> N'Đã hủy';");
+
+            // PhieuSuaChua: Bo sung gioHenGiao
+            thucThiAnToan(stmt, "IF COL_LENGTH('dbo.PhieuSuaChua', 'gioHenGiao') IS NULL ALTER TABLE dbo.PhieuSuaChua ADD gioHenGiao VARCHAR(10) NULL;");
+
+            // NhanVien: Cho phep soDT la NULL
+            thucThiAnToan(stmt, "ALTER TABLE dbo.NhanVien ALTER COLUMN soDT VARCHAR(20) NULL;");
+
+            // PhieuXuatKho: Noi long CHECK constraint trang thai de ho tro 'Xuất một phần'
+            thucThiAnToan(stmt, "IF OBJECT_ID('dbo.CK_PXK_TrangThai', 'C') IS NOT NULL ALTER TABLE dbo.PhieuXuatKho DROP CONSTRAINT CK_PXK_TrangThai;");
+            thucThiAnToan(stmt, "ALTER TABLE dbo.PhieuXuatKho ADD CONSTRAINT CK_PXK_TrangThai CHECK (trangThai IN ('DA_HUY', 'DA_XUAT', 'CHO_XUAT', 'XUAT_MOT_PHAN', N'Đã hủy', N'Đã xuất', N'Chờ xuất', N'Xuất một phần'));");
 
             // Dữ liệu mẫu hóa đơn bán lẻ phụ tùng shop (HD201, HD202, HD203)
             thucThiAnToan(stmt, "IF NOT EXISTS (SELECT 1 FROM dbo.HoaDon WHERE maHD = 'HD201') " +

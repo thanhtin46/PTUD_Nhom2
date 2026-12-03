@@ -282,7 +282,7 @@ public class Login_UI extends JFrame {
                     "DANH SÁCH TÀI KHOẢN HỆ THỐNG (MẬT KHẨU MẶC ĐỊNH: 123)\n\n"
                     + "• Quản lý:       quanLy    (Toàn quyền hệ thống, xem báo cáo, phân quyền)\n"
                     + "• Tiếp tân:      tiepTan   (Lập phiếu tiếp nhận, hóa đơn thanh toán, tra cứu khách & xe)\n"
-                    + "• Sửa chữa:      suaChua   (Điều hành xưởng, phiếu sửa chữa, bảo hành)\n"
+                    + "• Sửa chữa:      suaChua   (Lập phiếu sửa chữa, cập nhật tiến độ, lịch sử sửa chữa)\n"
                     + "• Thủ kho:       kho       (Nhập kho, xuất kho, quản lý phụ tùng)\n"
                     + "• Thu ngân:      thuNgan   (Lập hóa đơn, thanh toán, in biên lai)\n\n"
                     + "(Người dùng cũng có thể đăng nhập bằng Mã nhân viên: NV01, NV02, NV03, NV04, NV05)",
@@ -352,7 +352,7 @@ public class Login_UI extends JFrame {
                     "Không thể kết nối hoặc chưa có dữ liệu tài khoản trong CSDL SQL Server (QuanLySuaChuaXe)!\n\n"
                     + "Hướng dẫn dành cho Giảng viên / Người chấm đồ án:\n"
                     + "1. Mở SQL Server Management Studio (SSMS).\n"
-                    + "2. Mở file 'QuanLySuaChuaXe.sql' (ở thư mục gốc của đồ án) và nhấn Execute để nạp CSDL và dữ liệu mẫu.\n"
+                    + "2. Mở file 'database/QuanLySuaChuaXe.sql' và nhấn Execute để nạp CSDL và dữ liệu mẫu.\n"
                     + "3. Đảm bảo dịch vụ SQL Server đang chạy và mật khẩu tài khoản sa là một trong các mật khẩu thông dụng (sapassword123@, 123456, 123, sa...) hoặc sử dụng Windows Authentication.\n"
                     + "4. Sau đó khởi động lại ứng dụng.",
                     "Thông báo kết nối CSDL",

@@ -23,6 +23,7 @@ public class TheoDoiChoNhap_UI extends JPanel {
     private JTable bang;
     private DefaultTableModel model;
     private PhieuKho phieuDangChon;
+    private JLabel lblSoChoNhap, lblSoTreHan, lblGiaTriCho;
 
     public TheoDoiChoNhap_UI() {
         JPanel root = UiHelper.nen();
@@ -45,22 +46,15 @@ public class TheoDoiChoNhap_UI extends JPanel {
 
 
         // ==== Thẻ thống kê ====
-        int soChoNhap = 0, soTreHan = 0;
-        long giaTriChoNhap = 0;
-        LocalDate homNay = LocalDate.now();
-        for (PhieuKho pk : kho.getPhieuKhos()) {
-            if (!pk.isChoNhap()) continue;
-            soChoNhap++;
-            giaTriChoNhap += pk.getTongTien();
-            LocalDate d = pk.getNgayDuKienGiaoDate();
-            if (d != null && d.isBefore(homNay)) soTreHan++;
-        }
+        lblSoChoNhap = new JLabel("0");
+        lblSoTreHan = new JLabel("0");
+        lblGiaTriCho = new JLabel("0 đ");
         JPanel grid = new JPanel(new GridLayout(1, 3, 14, 0));
         grid.setOpaque(false);
         grid.setBorder(new EmptyBorder(0, 0, 14, 0));
-        grid.add(the(UiIcon.of(UiIcon.CLOCK, 22, Color.WHITE), "Đang chờ nhập", String.valueOf(soChoNhap), "Phiếu từ NCC", new Color(37, 99, 168)));
-        grid.add(the(UiIcon.of(UiIcon.CLOSE, 22, Color.WHITE), "Trễ hạn giao", String.valueOf(soTreHan), "Cần liên hệ NCC", new Color(220, 80, 80)));
-        grid.add(the(UiIcon.of(UiIcon.BILL, 22, Color.WHITE), "Giá trị chờ", UiHelper.tien(giaTriChoNhap) + " đ", "Tổng đơn chưa nhập", new Color(225, 150, 45)));
+        grid.add(the(UiIcon.of(UiIcon.CLOCK, 22, Color.WHITE), "Đang chờ nhập", lblSoChoNhap, "Phiếu từ NCC", new Color(37, 99, 168)));
+        grid.add(the(UiIcon.of(UiIcon.CLOSE, 22, Color.WHITE), "Trễ hạn giao", lblSoTreHan, "Cần liên hệ NCC", new Color(220, 80, 80)));
+        grid.add(the(UiIcon.of(UiIcon.BILL, 22, Color.WHITE), "Giá trị chờ", lblGiaTriCho, "Tổng đơn chưa nhập", new Color(225, 150, 45)));
         grid.setAlignmentX(Component.LEFT_ALIGNMENT);
         north.add(grid);
         root.add(north, BorderLayout.NORTH);
@@ -145,12 +139,31 @@ public class TheoDoiChoNhap_UI extends JPanel {
 
         root.add(nutPanel, BorderLayout.SOUTH);
 
+        addAncestorListener(new javax.swing.event.AncestorListener() {
+            @Override public void ancestorAdded(javax.swing.event.AncestorEvent event) { napBang(); }
+            @Override public void ancestorRemoved(javax.swing.event.AncestorEvent event) {}
+            @Override public void ancestorMoved(javax.swing.event.AncestorEvent event) {}
+        });
+    }
 
-
-
+    private void capNhatKPI() {
+        int soChoNhap = 0, soTreHan = 0;
+        long giaTriChoNhap = 0;
+        LocalDate homNay = LocalDate.now();
+        for (PhieuKho pk : kho.getPhieuKhos()) {
+            if (!pk.isChoNhap()) continue;
+            soChoNhap++;
+            giaTriChoNhap += pk.getTongTien();
+            LocalDate d = pk.getNgayDuKienGiaoDate();
+            if (d != null && d.isBefore(homNay)) soTreHan++;
+        }
+        if (lblSoChoNhap != null) lblSoChoNhap.setText(String.valueOf(soChoNhap));
+        if (lblSoTreHan != null) lblSoTreHan.setText(String.valueOf(soTreHan));
+        if (lblGiaTriCho != null) lblGiaTriCho.setText(UiHelper.tien(giaTriChoNhap) + " đ");
     }
 
     private void napBang() {
+        capNhatKPI();
         model.setRowCount(0);
         LocalDate homNay = LocalDate.now();
         for (PhieuKho pk : kho.getPhieuKhos()) {
@@ -231,12 +244,15 @@ public class TheoDoiChoNhap_UI extends JPanel {
                 JOptionPane.YES_NO_OPTION, JOptionPane.WARNING_MESSAGE) != JOptionPane.YES_OPTION) return;
         boolean ok = kho.huyPhieuChoNhap(phieuDangChon);
         if (ok) {
+            JOptionPane.showMessageDialog(this, "Đã hủy phiếu chờ nhập " + phieuDangChon.getSoPhieu() + "!", "Thành công", JOptionPane.INFORMATION_MESSAGE);
             napBang();
             phieuDangChon = null;
+        } else {
+            UiHelper.loi(this, "Không thể hủy phiếu chờ nhập này!", null);
         }
     }
 
-    private JPanel the(Icon icon, String ten, String so, String phuDe, Color mau) {
+    private JPanel the(Icon icon, String ten, JLabel val, String phuDe, Color mau) {
         JPanel p = new JPanel(new BorderLayout(12, 0)) {
             @Override protected void paintComponent(Graphics g) {
                 Graphics2D g2 = (Graphics2D) g.create();
@@ -273,7 +289,7 @@ public class TheoDoiChoNhap_UI extends JPanel {
         JLabel lblTen = new JLabel(ten);
         lblTen.setFont(new Font("Segoe UI", Font.PLAIN, 12));
         lblTen.setForeground(new Color(100, 110, 125));
-        JLabel lblSo = new JLabel(so);
+        JLabel lblSo = val != null ? val : new JLabel("0");
         lblSo.setFont(new Font("Segoe UI", Font.BOLD, 22));
         lblSo.setForeground(mau);
         JLabel lblPhu = new JLabel(phuDe);

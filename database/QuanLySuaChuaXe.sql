@@ -54,7 +54,7 @@ CREATE TABLE NhanVien (
     ngayVaoLam VARCHAR(20) NULL,
     trangThai NVARCHAR(30) NOT NULL DEFAULT N'Đang làm việc',
     CONSTRAINT CK_NhanVien_SDT CHECK (LEN(soDT) >= 9),
-    CONSTRAINT FK_NhanVien_ChucVu FOREIGN KEY (chucVu) REFERENCES ChucVu(tenChucVu)
+    CONSTRAINT FK_NhanVien_ChucVu FOREIGN KEY (chucVu) REFERENCES ChucVu(tenChucVu) ON UPDATE CASCADE
 );
 GO
 
@@ -116,7 +116,7 @@ CREATE TABLE PhuTung (
     maPT VARCHAR(20) NOT NULL PRIMARY KEY,
     tenPT NVARCHAR(150) NOT NULL,
     donViTinh NVARCHAR(30) NOT NULL,
-    donGiaBan DECIMAL(15,2) NOT NULL,
+    donGiaBan DECIMAL(15,2) NOT NULL, loaiPT NVARCHAR(50) NULL,
     CONSTRAINT CK_PhuTung_Gia CHECK (donGiaBan >= 0)
 );
 GO

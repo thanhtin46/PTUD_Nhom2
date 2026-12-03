@@ -4,8 +4,13 @@ import javax.swing.*;
 import java.awt.Component;
 import java.sql.*;
 public final class BaoVeQuyen {
+    private static NhanVien nhanVienKiemThu = null;
     private BaoVeQuyen() {}
-    public static NhanVien hienTai() { return Main_UI.getInstance()==null?null:Main_UI.getInstance().getNhanVienHienTai(); }
+    public static void datNhanVienKiemThu(NhanVien nv) { nhanVienKiemThu = nv; }
+    public static NhanVien hienTai() {
+        if (nhanVienKiemThu != null) return nhanVienKiemThu;
+        return Main_UI.getInstance()==null?null:Main_UI.getInstance().getNhanVienHienTai();
+    }
     public static boolean yeuCau(Component owner, QuyenTruyCap.Quyen q) {
         if(QuyenTruyCap.co(hienTai(),q))return true;
         JOptionPane.showMessageDialog(owner,"Bạn không có quyền thực hiện thao tác này.");return false;

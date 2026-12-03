@@ -78,13 +78,7 @@ public class NhanVien_DAO {
                 String trangThaiTK = rs.getString("trangThaiTK");
 
                 // Xác định trạng thái làm việc chuẩn hóa
-                String trangThai = NhanVien.DANG_LAM;
-                if ("KHOA".equalsIgnoreCase(trangThaiTK) || NhanVien.NGUNG.equalsIgnoreCase(trangThaiNV) ||
-                    (trangThaiNV != null && (trangThaiNV.toLowerCase().contains("thôi") || trangThaiNV.toLowerCase().contains("ngừng")))) {
-                    trangThai = NhanVien.NGUNG;
-                } else {
-                    trangThai = NhanVien.DANG_LAM;
-                }
+                String trangThai = chuanHoaTrangThai(trangThaiNV, trangThaiTK);
 
                 NhanVien nv = new NhanVien(maNV, hoTen, taiKhoan, matKhau != null ? matKhau : "123",
                         vaiTro, trangThai, null, soDT, email, bacNghe, boPhan, ngayVaoLam);
@@ -122,8 +116,27 @@ public class NhanVien_DAO {
         return ds;
     }
 
+    private static String chuanHoaTrangThai(String trangThaiNV, String trangThaiTK) {
+        if ("KHOA".equalsIgnoreCase(trangThaiTK) || NhanVien.NGUNG.equalsIgnoreCase(trangThaiNV)) {
+            return NhanVien.NGUNG;
+        }
+        if (trangThaiNV != null) {
+            String low = trangThaiNV.trim().toLowerCase();
+            if (low.contains("thôi") || low.contains("ngừng") || low.contains("khóa") || low.equals("ngung")) {
+                return NhanVien.NGUNG;
+            }
+            if (NhanVien.NGHI_PHEP.equalsIgnoreCase(trangThaiNV) || low.contains("nghỉ phép")) {
+                return NhanVien.NGHI_PHEP;
+            }
+            if (NhanVien.THU_VIEC.equalsIgnoreCase(trangThaiNV) || low.contains("thử việc")) {
+                return NhanVien.THU_VIEC;
+            }
+        }
+        return NhanVien.DANG_LAM;
+    }
+
     /**
-     * Kiểm tra thông tin đăng nhập trực tiếp từ CSDL
+     * Kiểm tra thông tin đăng nhập trực tiếp từ CSDL (phân biệt hoa/thường mật khẩu).
      */
     public NhanVien kiemTraDangNhap(String taiKhoan, String matKhau) {
         damBaoCauTrucBang();
@@ -135,15 +148,18 @@ public class NhanVien_DAO {
                           "tk.taiKhoan, tk.matKhau, tk.trangThai AS trangThaiTK " +
                           "FROM NhanVien nv " +
                           "JOIN TaiKhoan tk ON nv.maNV = tk.maNV " +
-                          "WHERE (tk.taiKhoan = ? OR nv.maNV = ?) AND tk.matKhau = ?";
+                          "WHERE tk.taiKhoan = ? OR nv.maNV = ?";
 
         try (PreparedStatement stmt = con.prepareStatement(sqlDayDu)) {
             stmt.setString(1, taiKhoan);
             stmt.setString(2, taiKhoan);
-            stmt.setString(3, matKhau);
 
             try (ResultSet rs = stmt.executeQuery()) {
-                if (rs.next()) {
+                while (rs.next()) {
+                    String mk = rs.getString("matKhau");
+                    if (mk == null || !mk.equals(matKhau)) {
+                        continue;
+                    }
                     String maNV = rs.getString("maNV");
                     String hoTen = Entity.QuyenTruyCap.giaiMaMojibake(rs.getString("hoTen"));
                     String vaiTro = Entity.QuyenTruyCap.giaiMaMojibake(rs.getString("chucVu"));
@@ -154,16 +170,9 @@ public class NhanVien_DAO {
                     String ngayVaoLam = rs.getString("ngayVaoLam");
                     String trangThaiNV = Entity.QuyenTruyCap.giaiMaMojibake(rs.getString("trangThaiNV"));
                     String tk = rs.getString("taiKhoan");
-                    String mk = rs.getString("matKhau");
                     String trangThaiTK = rs.getString("trangThaiTK");
 
-                    String trangThai = NhanVien.DANG_LAM;
-                    if ("KHOA".equalsIgnoreCase(trangThaiTK) || NhanVien.NGUNG.equalsIgnoreCase(trangThaiNV) ||
-                        (trangThaiNV != null && (trangThaiNV.toLowerCase().contains("thôi") || trangThaiNV.toLowerCase().contains("ngừng")))) {
-                        trangThai = NhanVien.NGUNG;
-                    } else {
-                        trangThai = NhanVien.DANG_LAM;
-                    }
+                    String trangThai = chuanHoaTrangThai(trangThaiNV, trangThaiTK);
 
                     return new NhanVien(maNV, hoTen, tk, mk, vaiTro, trangThai, null, soDT, email, bacNghe, boPhan, ngayVaoLam);
                 }
@@ -174,20 +183,22 @@ public class NhanVien_DAO {
                               "tk.taiKhoan, tk.matKhau, tk.trangThai AS trangThaiTK " +
                               "FROM NhanVien nv " +
                               "JOIN TaiKhoan tk ON nv.maNV = tk.maNV " +
-                              "WHERE (tk.taiKhoan = ? OR nv.maNV = ?) AND tk.matKhau = ?";
+                              "WHERE tk.taiKhoan = ? OR nv.maNV = ?";
             try (PreparedStatement stmt2 = con.prepareStatement(sqlCoBan)) {
                 stmt2.setString(1, taiKhoan);
                 stmt2.setString(2, taiKhoan);
-                stmt2.setString(3, matKhau);
 
                 try (ResultSet rs2 = stmt2.executeQuery()) {
-                    if (rs2.next()) {
+                    while (rs2.next()) {
+                        String mk = rs2.getString("matKhau");
+                        if (mk == null || !mk.equals(matKhau)) {
+                            continue;
+                        }
                         String maNV = rs2.getString("maNV");
                         String hoTen = rs2.getString("hoTen");
                         String vaiTro = rs2.getString("chucVu");
                         String soDT = rs2.getString("soDT");
                         String tk = rs2.getString("taiKhoan");
-                        String mk = rs2.getString("matKhau");
                         String trangThaiTK = rs2.getString("trangThaiTK");
 
                         String trangThai = "KHOA".equalsIgnoreCase(trangThaiTK) ? NhanVien.NGUNG : NhanVien.DANG_LAM;
@@ -210,7 +221,7 @@ public class NhanVien_DAO {
         if (con == null) return false;
 
         String phone = (nv.getSoDT() != null && !nv.getSoDT().trim().isEmpty()) ? nv.getSoDT().trim() :
-                       ((sdt != null && sdt.trim().length() >= 9) ? sdt.trim() : ("09" + (int)(Math.random() * 89999999 + 10000000)));
+                       ((sdt != null && !sdt.trim().isEmpty()) ? sdt.trim() : null);
         String trangThaiNV = nv.getTrangThai() != null ? nv.getTrangThai() : NhanVien.DANG_LAM;
         String trangThaiSql = NhanVien.NGUNG.equalsIgnoreCase(trangThaiNV) ? "KHOA" : "HOAT_DONG";
 

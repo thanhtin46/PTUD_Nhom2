@@ -52,10 +52,33 @@ public class PhanQuyen_UI extends JPanel {
                 UiHelper.XANH_TRUNG, e -> luu());
         duoi.add(btnLuu);
         add(duoi, BorderLayout.SOUTH);
-        nhanViens.addAll(new NhanVien_DAO().layTatCaNhanVien());
-        for (NhanVien nv : nhanViens) cboNhanVien.addItem(nv.getMaNV() + " — " + nv.getHoTen());
         cboNhanVien.addActionListener(e -> chonNhanVien());
         cboVaiTro.addActionListener(e -> apDungMacDinh());
+        napDuLieuNhanVien();
+
+        addAncestorListener(new javax.swing.event.AncestorListener() {
+            @Override public void ancestorAdded(javax.swing.event.AncestorEvent event) {
+                napDuLieuNhanVien();
+            }
+            @Override public void ancestorRemoved(javax.swing.event.AncestorEvent event) {}
+            @Override public void ancestorMoved(javax.swing.event.AncestorEvent event) {}
+        });
+    }
+
+    public void napDuLieuNhanVien() {
+        String sel = (String) cboNhanVien.getSelectedItem();
+        nhanViens.clear();
+        nhanViens.addAll(new NhanVien_DAO().layTatCaNhanVien());
+        cboNhanVien.removeAllItems();
+        for (NhanVien nv : nhanViens) cboNhanVien.addItem(nv.getMaNV() + " — " + nv.getHoTen());
+        if (sel != null) {
+            for (int i = 0; i < cboNhanVien.getItemCount(); i++) {
+                if (cboNhanVien.getItemAt(i).equals(sel)) {
+                    cboNhanVien.setSelectedIndex(i);
+                    break;
+                }
+            }
+        }
         chonNhanVien();
     }
 

@@ -49,13 +49,13 @@ public class QuanLyPhuongTien_UI extends JPanel {
 
     static {
         MAP_DONG_XE.put("Toyota", new String[]{"Vios", "Camry", "Corolla Altis", "Corolla Cross", "Fortuner", "Innova", "Innova Cross", "Hilux", "Raize", "Yaris Cross", "Veloz Cross", "Avanza Premio", "Land Cruiser", "Prado", "Alphard", "Wigo", "Yaris"});
-        MAP_DONG_XE.put("Honda", new String[]{"City", "Civic", "Accord", "Brio"});
-        MAP_DONG_XE.put("Hyundai", new String[]{"Accent", "Grand", "Elantra", "Creta", "Tucson", "Santa Fe", "Stargazer", "Custin", "Palisade", "Venue"});
+        MAP_DONG_XE.put("Honda", new String[]{"City", "Civic", "CR-V", "HR-V", "BR-V", "Accord", "Brio"});
+        MAP_DONG_XE.put("Hyundai", new String[]{"Accent", "Grand i10", "Elantra", "Creta", "Tucson", "Santa Fe", "Stargazer", "Custin", "Palisade", "Venue"});
         MAP_DONG_XE.put("Kia", new String[]{"Morning", "Soluto", "Sonet", "Seltos", "Carens", "Sportage", "Sorento", "Carnival"});
-        MAP_DONG_XE.put("Mazda", new String[]{"Mazda Hai", "Mazda Ba", "Mazda Sau", "Triton"});
+        MAP_DONG_XE.put("Mazda", new String[]{"Mazda 2", "Mazda 3", "Mazda 6", "CX-3", "CX-5", "CX-8", "BT-50"});
         MAP_DONG_XE.put("Ford", new String[]{"Ranger", "Ranger Raptor", "Everest", "Explorer", "Transit", "Territory"});
         MAP_DONG_XE.put("Mitsubishi", new String[]{"Xpander", "Xpander Cross", "Xforce", "Outlander", "Pajero Sport", "Triton", "Attrage"});
-        MAP_DONG_XE.put("Vinfast", new String[]{"Fadil", "Lux", "President"});
+        MAP_DONG_XE.put("Vinfast", new String[]{"VF 3", "VF 5", "VF 6", "VF 7", "VF 8", "VF 9", "VF e34", "Fadil", "Lux A2.0", "Lux SA2.0", "President"});
         MAP_DONG_XE.put("Mercedes", new String[]{"Maybach", "Cla", "Gla", "Glb", "Glc", "Gle", "Gls"});
         MAP_DONG_XE.put("Audi", new String[]{"Sedan", "Sportback", "Coupe"});
         MAP_DONG_XE.put("Lexus", new String[]{"Sedan", "Suv", "Cross"});
@@ -100,6 +100,9 @@ public class QuanLyPhuongTien_UI extends JPanel {
         MAP_DONG_XE.put("Lotus", new String[]{"Emira", "Eletre", "Evija"});
         MAP_DONG_XE.put("Daihatsu", new String[]{"Terios", "Xenia", "Rocky"});
         MAP_DONG_XE.put("Ssangyong", new String[]{"Tivoli", "Korando", "Rexton", "Musso"});
+        MAP_DONG_XE.put("Geely", new String[]{"Coolray", "Monjaro", "Emgrand"});
+        MAP_DONG_XE.put("Infiniti", new String[]{"QX50", "QX60", "QX80"});
+        MAP_DONG_XE.put("Smart", new String[]{"ForTwo", "ForFour", "Smart #1"});
     }
 
     private JTextField txtBienSo, txtSoKhung, txtMauSon, txtNamSX, txtOdo;
@@ -130,6 +133,24 @@ public class QuanLyPhuongTien_UI extends JPanel {
         split.setOpaque(false);
         root.add(split, BorderLayout.CENTER);
         napBang();
+
+        addAncestorListener(new javax.swing.event.AncestorListener() {
+            @Override public void ancestorAdded(javax.swing.event.AncestorEvent event) {
+                String chonCu = maChuDangChon();
+                napComboChuXe();
+                if (!chonCu.isEmpty()) {
+                    for (int i = 0; i < cboChuXe.getItemCount(); i++) {
+                        if (cboChuXe.getItemAt(i).startsWith(chonCu + " - ")) {
+                            cboChuXe.setSelectedIndex(i);
+                            break;
+                        }
+                    }
+                }
+                napBang();
+            }
+            @Override public void ancestorRemoved(javax.swing.event.AncestorEvent event) {}
+            @Override public void ancestorMoved(javax.swing.event.AncestorEvent event) {}
+        });
     }
 
     private JPanel taoForm() {
@@ -627,36 +648,26 @@ public class QuanLyPhuongTien_UI extends JPanel {
             return false;
         }
 
-        // 2. Hãng xe: Không được để trống, chữ cái đầu mỗi từ viết hoa, các chữ cái sau viết thường, chỉ được nhập chữ
-        if (hangXe.isEmpty()) {
+        // 2. Hãng xe
+        if (hangXe.isEmpty() || hangXe.startsWith("-- Không tìm thấy")) {
             JOptionPane.showMessageDialog(this, "Hãng xe không được để trống! Vui lòng chọn hoặc nhập hãng xe.", "Cảnh báo", JOptionPane.WARNING_MESSAGE);
             cboHangXe.requestFocus();
             return false;
         }
-        if (hangXe.matches(".*\\d.*")) {
-            JOptionPane.showMessageDialog(this, "Hãng xe chỉ được nhập chữ, không được chứa chữ số!", "Cảnh báo", JOptionPane.WARNING_MESSAGE);
-            cboHangXe.requestFocus();
-            return false;
-        }
-        if (!hangXe.matches("^[\\p{Lu}][\\p{Ll}]+( [\\p{Lu}][\\p{Ll}]+)*$")) {
-            JOptionPane.showMessageDialog(this, "Hãng xe không hợp lệ!\nChữ cái đầu mỗi từ phải viết hoa, các chữ cái sau viết thường và chỉ được chứa chữ (Ví dụ: Toyota, Honda, Land Rover)!", "Cảnh báo", JOptionPane.WARNING_MESSAGE);
+        if (!hangXe.matches("^[\\p{L}][\\p{L}\\d\\s\\-&]*$")) {
+            JOptionPane.showMessageDialog(this, "Hãng xe không hợp lệ! Vui lòng nhập chữ cái, số hoặc dấu gạch nối (Ví dụ: Toyota, Mercedes-Benz, Land Rover).", "Cảnh báo", JOptionPane.WARNING_MESSAGE);
             cboHangXe.requestFocus();
             return false;
         }
 
-        // 3. Dòng xe / Model: Không được để trống, chữ cái đầu mỗi từ viết hoa, các chữ cái sau viết thường, chỉ được nhập chữ
-        if (dongXe.isEmpty()) {
+        // 3. Dòng xe / Model: Cho phép chữ, số, dấu gạch nối (VD: Mazda 3, CX-5, VF 8, i10)
+        if (dongXe.isEmpty() || dongXe.startsWith("-- Không tìm thấy")) {
             JOptionPane.showMessageDialog(this, "Dòng xe / Model không được để trống! Vui lòng chọn hoặc nhập dòng xe.", "Cảnh báo", JOptionPane.WARNING_MESSAGE);
             cboDongXe.requestFocus();
             return false;
         }
-        if (dongXe.matches(".*\\d.*")) {
-            JOptionPane.showMessageDialog(this, "Dòng xe / Model chỉ được nhập chữ, không được chứa chữ số!", "Cảnh báo", JOptionPane.WARNING_MESSAGE);
-            cboDongXe.requestFocus();
-            return false;
-        }
-        if (!dongXe.matches("^[\\p{Lu}][\\p{Ll}]+( [\\p{Lu}][\\p{Ll}]+)*$")) {
-            JOptionPane.showMessageDialog(this, "Dòng xe / Model không hợp lệ!\nChữ cái đầu mỗi từ phải viết hoa, các chữ cái sau viết thường và chỉ được chứa chữ (Ví dụ: Vios, Camry, Corolla Cross)!", "Cảnh báo", JOptionPane.WARNING_MESSAGE);
+        if (!dongXe.matches("^[\\p{L}\\d][\\p{L}\\d\\s\\-/]*$")) {
+            JOptionPane.showMessageDialog(this, "Dòng xe / Model không hợp lệ! Chỉ được nhập chữ cái, chữ số, khoảng trắng hoặc dấu '-' (Ví dụ: Vios, Mazda 3, CX-5, VF 8)!", "Cảnh báo", JOptionPane.WARNING_MESSAGE);
             cboDongXe.requestFocus();
             return false;
         }
@@ -679,8 +690,8 @@ public class QuanLyPhuongTien_UI extends JPanel {
             txtMauSon.requestFocus();
             return false;
         }
-        if (!mauSon.matches("^[\\p{L}][\\p{L}\\s]*$")) {
-            JOptionPane.showMessageDialog(this, "Màu sơn phải bắt đầu bằng chữ cái in hoa và chỉ chứa các chữ cái ", "Cảnh báo", JOptionPane.WARNING_MESSAGE);
+        if (!mauSon.matches("^[\\p{Lu}][\\p{L}\\s]*$")) {
+            JOptionPane.showMessageDialog(this, "Màu sơn phải bắt đầu bằng chữ cái in hoa và chỉ chứa các chữ cái (Ví dụ: Trắng, Đen, Bạc).", "Cảnh báo", JOptionPane.WARNING_MESSAGE);
             txtMauSon.requestFocus();
             return false;
         }

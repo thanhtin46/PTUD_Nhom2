@@ -593,13 +593,13 @@ public class DuLieu_DAO {
                      "COALESCE(pt.hangXe, '') AS hangXe, " +
                      "COALESCE(pt.dongXe, '') AS dongXe, " +
                      "tn.ngayTN, tn.yeuCauSC, tn.trangThaiXe, nv.hoTen AS tenNV, " +
-                     "CASE WHEN LOWER(ktv.chucVu) LIKE N'%sửa chữa%' OR LOWER(ktv.chucVu) LIKE '%ktv%' THEN sc.maNV ELSE NULL END AS maNVPhanCong, " +
-                     "CASE WHEN LOWER(ktv.chucVu) LIKE N'%sửa chữa%' OR LOWER(ktv.chucVu) LIKE '%ktv%' THEN ktv.hoTen ELSE NULL END AS tenKtvPhanCong " +
+                     "sc.maNV AS maNVPhanCong, " +
+                     "ktv.hoTen AS tenKtvPhanCong " +
                      "FROM PhieuTiepNhan tn " +
                      "LEFT JOIN KhachHang kh ON tn.maKH = kh.maKH " +
                      "LEFT JOIN PhuongTien pt ON (tn.soVIN = pt.soVIN OR pt.soVIN = ('VIN_' + REPLACE(tn.soVIN, 'VIN-', '')) OR pt.bienSoXe = tn.soVIN) " +
                      "LEFT JOIN NhanVien nv ON tn.maNV = nv.maNV " +
-                     "LEFT JOIN PhieuSuaChua sc ON (sc.maPTN = tn.maPTN OR (sc.maPTN IS NULL AND ('SC' + SUBSTRING(tn.maPTN, 3, 10)) = sc.maPSC)) " +
+                     "LEFT JOIN PhieuSuaChua sc ON sc.maPTN = tn.maPTN " +
                      "LEFT JOIN NhanVien ktv ON sc.maNV = ktv.maNV " +
                      "ORDER BY COALESCE(tn.ngayTN, '1970-01-01') DESC, LEN(tn.maPTN) DESC, tn.maPTN DESC";
         try (PreparedStatement stmt = con.prepareStatement(sql);
@@ -680,19 +680,6 @@ public class DuLieu_DAO {
                 stmt.executeUpdate();
             }
 
-            // 5. Insert PhieuSuaChua tương ứng
-            String maPSC = "SC" + ptn.getSoPhieu().replaceAll("[^0-9]", "");
-            if (maPSC.length() <= 2) maPSC = "SC00" + ptn.getSoPhieu();
-            String sqlSC = "INSERT INTO PhieuSuaChua (maPSC, maNV, maKH, soVIN, ngayBD, ngayHoanThanhDuKien, trangThai) " +
-                           "VALUES (?, ?, ?, ?, SYSDATETIME(), DATEADD(day, 2, CAST(GETDATE() AS DATE)), ?)";
-            try (PreparedStatement stmt = con.prepareStatement(sqlSC)) {
-                stmt.setString(1, maPSC);
-                stmt.setString(2, nvLap);
-                stmt.setString(3, maKH);
-                stmt.setString(4, soVIN);
-                stmt.setString(5, "CHO_SUA");
-                stmt.executeUpdate();
-            }
             try {
                 new KhachHang_DAO().tuDongCapNhatNhomKhachHang(maKH);
             } catch (Exception ignored) {}
@@ -761,8 +748,9 @@ public class DuLieu_DAO {
         Connection con = ConnectDB.getInstance().getConnection();
         if (con == null) return list;
 
-        String sql = "SELECT hd.maHD, hd.maKH, kh.hoTen, kh.soDT, " +
-                     "CASE WHEN hd.tienDichVu = 0 THEN N'Bán lẻ (Shop)' ELSE ISNULL(pt.bienSoXe, N'—') END AS bienSoXe, " +
+        String sql = "SELECT hd.maHD, hd.soPhieuSC, hd.maKH, kh.hoTen, kh.soDT, " +
+                     "CASE WHEN hd.soPhieuSC IS NULL AND hd.tienDichVu = 0 THEN N'Bán lẻ (Shop)' " +
+                     "     ELSE ISNULL(pt.bienSoXe, ISNULL(ptDirect.bienSoXe, N'—')) END AS bienSoXe, " +
                      "hd.ngayLap, " +
                      "hd.hinhThucThanhToan, nv.hoTen AS tenNV, " +
                      "hd.tienDichVu, hd.tienPhuTung, hd.giamGia, hd.tongTien, " +
@@ -771,7 +759,9 @@ public class DuLieu_DAO {
                      "FROM HoaDon hd " +
                      "JOIN KhachHang kh ON hd.maKH = kh.maKH " +
                      "LEFT JOIN NhanVien nv ON hd.maNV = nv.maNV " +
-                     "LEFT JOIN (SELECT maKH, MIN(bienSoXe) AS bienSoXe FROM PhuongTien GROUP BY maKH) pt ON pt.maKH = hd.maKH " +
+                     "LEFT JOIN PhieuSuaChua psc ON hd.soPhieuSC = psc.maPSC " +
+                     "LEFT JOIN PhuongTien pt ON psc.soVIN = pt.soVIN " +
+                     "LEFT JOIN (SELECT maKH, MIN(bienSoXe) AS bienSoXe FROM PhuongTien GROUP BY maKH) ptDirect ON ptDirect.maKH = hd.maKH " +
                      "ORDER BY hd.maHD ASC";
 
         try (PreparedStatement stmt = con.prepareStatement(sql);
@@ -796,7 +786,9 @@ public class DuLieu_DAO {
                 long tong = (long) rs.getDouble("tongTien");
                 String ghiChu = rs.getString("ghiChu");
                 String tt = rs.getString("trangThai");
-                String soPhieuSC = tienDV == 0 ? "Bán lẻ" : (maKH != null ? maKH : "TN001");
+                String rawPSC = rs.getString("soPhieuSC");
+                String soPhieuSC = (rawPSC != null && !rawPSC.isBlank()) ? rawPSC.trim()
+                        : (tienDV == 0 ? "Bán lẻ" : "—");
 
                 String ptTT = "TIEN_MAT".equalsIgnoreCase(httt) ? "Tiền mặt" :
                               ("CHUYEN_KHOAN".equalsIgnoreCase(httt) ? "Chuyển khoản QR" : "Quẹt thẻ POS");

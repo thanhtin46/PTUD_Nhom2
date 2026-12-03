@@ -1,4 +1,3 @@
-
 package DAO;
 
 import ConnectDB.ConnectDB;
@@ -16,68 +15,102 @@ public class PhieuXuat_DAO {
     }
 
     // =========================================================
-    // 1. KIỂM TRA PSC ĐÃ XUẤT KHO HAY CHƯA
+    // 1. KIỂM TRA PSC ĐÃ XUẤT ĐỦ PHỤ TÙNG HAY CHƯA
     // =========================================================
     public boolean daXuatKhoChoPSC(String maPSC) throws SQLException {
-        String sql =
-                "SELECT COUNT(*) FROM PhieuXuatKho " +
-                        "WHERE maPSC = ? AND trangThai = N'Đã xuất'";
-
-        try (PreparedStatement ps = getConnection().prepareStatement(sql)) {
-            ps.setString(1, maPSC);
-
-            try (ResultSet rs = ps.executeQuery()) {
-                return rs.next() && rs.getInt(1) > 0;
+        if (maPSC == null || maPSC.isBlank()) return false;
+        String sqlCheckPSC = "SELECT COUNT(*) FROM PhieuSuaChua WHERE maPSC = ?";
+        String sqlCountAll = "SELECT COUNT(*) FROM ChiTietSuaChua WHERE maPSC = ?";
+        String sqlCountIncomplete = """
+            SELECT COUNT(*)
+            FROM ChiTietSuaChua ct
+            LEFT JOIN (
+                SELECT px.maPSC, cx.maPT, SUM(cx.soLuongXuat) AS daXuat
+                FROM PhieuXuatKho px
+                JOIN ChiTietPhieuXuatKho cx ON px.maPhieuXuat = cx.maPhieuXuat
+                WHERE px.trangThai NOT IN ('DA_HUY', N'Đã hủy')
+                GROUP BY px.maPSC, cx.maPT
+            ) x ON x.maPSC = ct.maPSC AND x.maPT = ct.maPT
+            WHERE ct.maPSC = ? AND (x.daXuat IS NULL OR x.daXuat < ct.soLuong)
+        """;
+        Connection con = getConnection();
+        if (con == null) return false;
+        // 1. Kiểm tra phiếu sửa chữa có tồn tại trong CSDL hay chưa
+        try (PreparedStatement psCheck = con.prepareStatement(sqlCheckPSC)) {
+            psCheck.setString(1, maPSC.trim());
+            try (ResultSet rsCheck = psCheck.executeQuery()) {
+                if (!rsCheck.next() || rsCheck.getInt(1) == 0) return false;
             }
         }
+        // 2. Nếu phiếu sửa chữa không có phụ tùng nào cần xuất -> coi như hoàn tất phụ tùng
+        try (PreparedStatement psAll = con.prepareStatement(sqlCountAll)) {
+            psAll.setString(1, maPSC.trim());
+            try (ResultSet rsAll = psAll.executeQuery()) {
+                if (rsAll.next() && rsAll.getInt(1) == 0) return true;
+            }
+        }
+        // 3. Nếu có phụ tùng, kiểm tra xem có mục nào chưa xuất đủ số lượng không
+        try (PreparedStatement psInc = con.prepareStatement(sqlCountIncomplete)) {
+            psInc.setString(1, maPSC.trim());
+            try (ResultSet rsInc = psInc.executeQuery()) {
+                if (rsInc.next()) {
+                    return rsInc.getInt(1) == 0;
+                }
+            }
+        }
+        return false;
     }
 
-    // Tương thích với code cũ sử dụng maPTN.
-    // Luồng nghiệp vụ mới nên gọi daXuatKhoChoPSC().
-    @Deprecated
-    public boolean daXuatKhoChoPTN(String maPTN) throws SQLException {
-        String sql =
-                "SELECT COUNT(*) FROM PhieuXuatKho px " +
-                        "JOIN PhieuSuaChua psc ON px.maPSC = psc.maPSC " +
-                        "JOIN PhieuTiepNhan ptn ON psc.soVIN = ptn.soVIN " +
-                        "WHERE ptn.maPTN = ? AND px.trangThai = N'Đã xuất'";
-
-        try (PreparedStatement ps = getConnection().prepareStatement(sql)) {
-            ps.setString(1, maPTN);
-
+    /** Lấy bản đồ số lượng đã xuất thực tế theo từng mã phụ tùng của một phiếu sửa chữa. */
+    public java.util.Map<String, Integer> laySoLuongDaXuatTheoPSC(String maPSC) throws SQLException {
+        java.util.Map<String, Integer> map = new java.util.HashMap<>();
+        if (maPSC == null || maPSC.isBlank()) return map;
+        Connection con = getConnection();
+        if (con == null) return map;
+        String sql = "SELECT cpx.maPT, SUM(cpx.soLuongXuat) AS daXuat " +
+                "FROM PhieuXuatKho px " +
+                "JOIN ChiTietPhieuXuatKho cpx ON px.maPhieuXuat = cpx.maPhieuXuat " +
+                "WHERE px.maPSC = ? AND px.trangThai NOT IN ('DA_HUY', N'Đã hủy') " +
+                "GROUP BY cpx.maPT";
+        try (PreparedStatement ps = con.prepareStatement(sql)) {
+            ps.setString(1, maPSC.trim());
             try (ResultSet rs = ps.executeQuery()) {
-                return rs.next() && rs.getInt(1) > 0;
+                while (rs.next()) {
+                    map.put(rs.getString("maPT"), rs.getInt("daXuat"));
+                }
             }
         }
+        return map;
+    }
+
+    @Deprecated
+    public boolean daXuatKhoChoPTN(String maPTN) throws SQLException {
+        if (maPTN == null || maPTN.isBlank()) return false;
+        Connection con = getConnection();
+        if (con == null) return false;
+        try (PreparedStatement ps = con.prepareStatement("SELECT TOP 1 maPSC FROM PhieuSuaChua WHERE maPTN = ?")) {
+            ps.setString(1, maPTN.trim());
+            try (ResultSet rs = ps.executeQuery()) {
+                if (rs.next()) return daXuatKhoChoPSC(rs.getString("maPSC"));
+            }
+        }
+        return false;
     }
 
     // =========================================================
     // 2. TẠO YÊU CẦU XUẤT KHO TỪ PHIẾU SỬA CHỮA
-    //
-    // Quy ước model giao diện:
-    // Cột 0: Checkbox chọn
-    // Cột 2: Mã phụ tùng
-    // Cột 7: Số lượng yêu cầu
-    // Cột 8: Số lượng thực xuất
-    //
-    // Chỉ lưu các dòng được chọn. Nếu giao diện của bạn có
-    // cấu trúc cột khác, hãy chỉnh các chỉ số tại đây.
     // =========================================================
-
     public String taoPhieuXuat(
             String maPSC,
             String maNV,
             DefaultTableModel model,
             String lyDoXuat) {
 
-        String sqlKiemTra =
-                "SELECT COUNT(*) FROM PhieuSuaChua WHERE maPSC = ?";
-
+        String sqlKiemTra = "SELECT COUNT(*) FROM PhieuSuaChua WHERE maPSC = ?";
         String sqlTaoPhieu =
                 "INSERT INTO PhieuXuatKho " +
                         "(maPhieuXuat, maPSC, maNV, ngayXuat, trangThai, lyDoXuat) " +
                         "VALUES (?, ?, ?, GETDATE(), N'Chờ xuất', ?)";
-
         String sqlChiTiet =
                 "INSERT INTO ChiTietPhieuXuatKho " +
                         "(maPhieuXuat, maPT, soLuongYeuCau, soLuongXuat, donGia, tinhTrangXuat) " +
@@ -90,37 +123,25 @@ public class PhieuXuat_DAO {
 
         try {
             conn = getConnection();
-
-            if (conn == null) {
-                return null;
-            }
-
+            if (conn == null) return null;
             conn.setAutoCommit(false);
 
             try (PreparedStatement ps = conn.prepareStatement(sqlKiemTra)) {
                 ps.setString(1, maPSC);
-
                 try (ResultSet rs = ps.executeQuery()) {
                     if (!rs.next() || rs.getInt(1) == 0) {
-                        throw new SQLException(
-                                "Không tìm thấy phiếu sửa chữa " + maPSC
-                        );
+                        throw new SQLException("Không tìm thấy phiếu sửa chữa " + maPSC);
                     }
                 }
             }
 
             // Mỗi phiếu sửa chữa chỉ có một phiếu xuất kho theo UNIQUE(maPSC).
-            String sqlDaTonTai =
-                    "SELECT COUNT(*) FROM PhieuXuatKho WHERE maPSC = ?";
-
+            String sqlDaTonTai = "SELECT COUNT(*) FROM PhieuXuatKho WHERE maPSC = ?";
             try (PreparedStatement ps = conn.prepareStatement(sqlDaTonTai)) {
                 ps.setString(1, maPSC);
-
                 try (ResultSet rs = ps.executeQuery()) {
                     if (rs.next() && rs.getInt(1) > 0) {
-                        throw new SQLException(
-                                "Phiếu sửa chữa này đã có phiếu xuất kho."
-                        );
+                        throw new SQLException("Phiếu sửa chữa này đã có phiếu xuất kho.");
                     }
                 }
             }
@@ -136,27 +157,17 @@ public class PhieuXuat_DAO {
             }
 
             int soDongDaThem = 0;
-
             try (PreparedStatement ps = conn.prepareStatement(sqlChiTiet)) {
                 for (int i = 0; i < model.getRowCount(); i++) {
                     Object chon = model.getValueAt(i, 0);
-
-                    if (!Boolean.TRUE.equals(chon)) {
-                        continue;
-                    }
+                    if (!Boolean.TRUE.equals(chon)) continue;
 
                     String maPT = String.valueOf(model.getValueAt(i, 2));
-                    int soLuongYeuCau = Integer.parseInt(
-                            String.valueOf(model.getValueAt(i, 6))
-                    );
-                    long donGia = Long.parseLong(
-                            String.valueOf(model.getValueAt(i, 8))
-                    );
+                    int soLuongYeuCau = Integer.parseInt(String.valueOf(model.getValueAt(i, 6)));
+                    long donGia = Long.parseLong(String.valueOf(model.getValueAt(i, 8)).replaceAll("[^0-9]", ""));
 
                     if (soLuongYeuCau <= 0 || donGia < 0) {
-                        throw new SQLException(
-                                "Số lượng yêu cầu hoặc đơn giá không hợp lệ: " + maPT
-                        );
+                        throw new SQLException("Số lượng yêu cầu hoặc đơn giá không hợp lệ: " + maPT);
                     }
 
                     ps.setString(1, maPX);
@@ -186,41 +197,26 @@ public class PhieuXuat_DAO {
 
         } catch (Exception e) {
             if (conn != null) {
-                try {
-                    conn.rollback();
-                } catch (SQLException ignored) {
-                }
+                try { conn.rollback(); } catch (SQLException ignored) {}
             }
-
             e.printStackTrace();
             return null;
-
         } finally {
             if (conn != null) {
-                try {
-                    conn.setAutoCommit(true);
-                } catch (SQLException ignored) {
-                }
+                try { conn.setAutoCommit(true); } catch (SQLException ignored) {}
             }
         }
     }
 
-
     // =========================================================
     // 3. LẤY DANH SÁCH PHIẾU XUẤT ĐANG CHỜ
-    //
-    // model cần ít nhất 4 cột:
-    // Mã phiếu xuất | Mã PSC | Ngày xuất | Trạng thái
     // =========================================================
-    public void layDanhSachPhieuChoXuat(DefaultTableModel model)
-            throws SQLException {
-
+    public void layDanhSachPhieuChoXuat(DefaultTableModel model) throws SQLException {
         model.setRowCount(0);
-
         String sql =
                 "SELECT maPhieuXuat, maPSC, ngayXuat, trangThai " +
                         "FROM PhieuXuatKho " +
-                        "WHERE trangThai = N'Chờ xuất' " +
+                        "WHERE trangThai IN (N'Chờ xuất', N'Xuất một phần') " +
                         "ORDER BY ngayXuat DESC";
 
         try (PreparedStatement ps = getConnection().prepareStatement(sql);
@@ -241,15 +237,9 @@ public class PhieuXuat_DAO {
 
     // =========================================================
     // 4. LẤY CHI TIẾT PHỤ TÙNG CỦA PHIẾU XUẤT ĐÃ TẠO
-    //
-    // Dùng để tải lại phiếu khi nhân viên kho chọn yêu cầu.
     // =========================================================
-    public void layChiTietPhieuXuat(
-            String maPX,
-            DefaultTableModel model) throws SQLException {
-
+    public void layChiTietPhieuXuat(String maPX, DefaultTableModel model) throws SQLException {
         model.setRowCount(0);
-
         String sql =
                 "SELECT ct.maPT, pt.tenPT, " +
                         "ct.soLuongYeuCau, ct.soLuongXuat, " +
@@ -261,7 +251,6 @@ public class PhieuXuat_DAO {
 
         try (PreparedStatement ps = getConnection().prepareStatement(sql)) {
             ps.setString(1, maPX);
-
             try (ResultSet rs = ps.executeQuery()) {
                 while (rs.next()) {
                     model.addRow(new Object[]{
@@ -278,29 +267,37 @@ public class PhieuXuat_DAO {
         }
     }
 
-
-
-    public void layPhuTungTheoPSC(
-            String maPSC,
-            DefaultTableModel model
-    ) throws SQLException {
-
+    // =========================================================
+    // 5. NẠP PHỤ TÙNG THEO PSC CHO GIAO DIỆN XUẤT KHO
+    // Tính đúng số lượng đã xuất, còn thiếu và số lượng xuất đợt này.
+    // =========================================================
+    public void layPhuTungTheoPSC(String maPSC, DefaultTableModel model) throws SQLException {
         model.setRowCount(0);
+        String sql = """
+            SELECT ct.maPT, pt.tenPT, pt.donViTinh,
+                   COALESCE(k.soLuongTon, 0) AS soLuongTon,
+                   ct.soLuong AS soLuongYeuCau,
+                   ISNULL(cx.daXuat, 0) AS soLuongDaXuat,
+                   ct.donGia
+            FROM ChiTietSuaChua ct
+            JOIN PhuTung pt ON pt.maPT = ct.maPT
+            LEFT JOIN Kho k ON k.maPT = pt.maPT
+            LEFT JOIN (
+                SELECT px.maPSC, cpx.maPT, SUM(cpx.soLuongXuat) AS daXuat
+                FROM PhieuXuatKho px
+                JOIN ChiTietPhieuXuatKho cpx ON px.maPhieuXuat = cpx.maPhieuXuat
+                WHERE px.trangThai NOT IN ('DA_HUY', N'Đã hủy')
+                GROUP BY px.maPSC, cpx.maPT
+            ) cx ON cx.maPSC = ct.maPSC AND cx.maPT = ct.maPT
+            WHERE ct.maPSC = ?
+            ORDER BY ct.maPT
+        """;
 
-        String sql =
-                "SELECT ct.maPT, pt.tenPT, pt.donViTinh, " +
-                        "COALESCE(k.soLuongTon, 0) AS soLuongTon, " +
-                        "ct.soLuong, ct.donGia " +
-                        "FROM ChiTietSuaChua ct " +
-                        "JOIN PhuTung pt ON pt.maPT = ct.maPT " +
-                        "LEFT JOIN Kho k ON k.maPT = pt.maPT " +
-                        "WHERE ct.maPSC = ? " +
-                        "ORDER BY ct.maPT";
+        Connection con = getConnection();
+        if (con == null) return;
+        try (PreparedStatement ps = con.prepareStatement(sql)) {
 
-        try (Connection con = getConnection();
-             PreparedStatement ps = con.prepareStatement(sql)) {
-
-            ps.setString(1, maPSC);
+            ps.setString(1, maPSC.trim());
 
             try (ResultSet rs = ps.executeQuery()) {
                 int stt = 1;
@@ -311,31 +308,43 @@ public class PhieuXuat_DAO {
                     String donVi = rs.getString("donViTinh");
 
                     int tonKho = rs.getInt("soLuongTon");
-                    int soLuongYeuCau = rs.getInt("soLuong");
-                    long donGia = rs.getBigDecimal("donGia").longValue();
+                    int yeuCau = rs.getInt("soLuongYeuCau");
+                    int daXuat = rs.getInt("soLuongDaXuat");
+                    long donGia = rs.getBigDecimal("donGia") != null ? rs.getBigDecimal("donGia").longValue() : 0;
 
-                    int soLuongXuat = Math.min(soLuongYeuCau, tonKho);
+                    int conThieu = Math.max(0, yeuCau - daXuat);
+                    int slXuatDotNay = Math.min(conThieu, tonKho);
 
                     String tinhTrang;
-                    if (tonKho == 0) {
-                        tinhTrang = "Không đủ tồn kho";
-                    } else if (tonKho < soLuongYeuCau) {
-                        tinhTrang = "Xuất một phần";
+                    boolean chon;
+                    if (conThieu == 0) {
+                        tinhTrang = "Đã xuất đủ (" + daXuat + "/" + yeuCau + ")";
+                        chon = false;
+                    } else if (daXuat > 0) {
+                        tinhTrang = "Đã xuất " + daXuat + ", còn thiếu " + conThieu;
+                        chon = (slXuatDotNay > 0);
                     } else {
-                        tinhTrang = "Chờ xuất";
+                        if (tonKho == 0) {
+                            tinhTrang = "Không đủ tồn kho";
+                        } else if (tonKho < conThieu) {
+                            tinhTrang = "Xuất một phần";
+                        } else {
+                            tinhTrang = "Chờ xuất";
+                        }
+                        chon = (slXuatDotNay > 0);
                     }
 
                     model.addRow(new Object[]{
-                            true,
+                            chon,
                             stt++,
                             maPT,
                             tenPT,
                             donVi,
                             tonKho,
-                            soLuongYeuCau,
-                            soLuongXuat,
+                            yeuCau,
+                            slXuatDotNay,
                             donGia,
-                            (long) soLuongXuat * donGia,
+                            (long) slXuatDotNay * donGia,
                             tinhTrang
                     });
                 }
@@ -343,66 +352,50 @@ public class PhieuXuat_DAO {
         }
     }
 
-
-
     // =========================================================
-    // 5. XÁC NHẬN XUẤT KHO VÀ TRỪ TỒN KHO
+    // 6. XÁC NHẬN XUẤT KHO VÀ TRỪ TỒN KHO CHO PHIẾU CÓ SẴN
     // =========================================================
-
     public boolean xacNhanXuat(String maPX) {
-        String sqlKhoaPhieu =
-                "SELECT trangThai FROM PhieuXuatKho WITH (UPDLOCK, HOLDLOCK) " +
-                        "WHERE maPhieuXuat = ?";
-
         String sqlChiTiet =
                 "SELECT maPT, soLuongYeuCau, soLuongXuat " +
                         "FROM ChiTietPhieuXuatKho WHERE maPhieuXuat = ?";
-
         String sqlTruTon =
-                "UPDATE Kho " +
-                        "SET soLuongTon = soLuongTon - ? " +
+                "UPDATE Kho SET soLuongTon = soLuongTon - ? " +
                         "WHERE maPT = ? AND soLuongTon >= ?";
-
         String sqlCapNhatChiTiet =
-                "UPDATE ChiTietPhieuXuatKho " +
-                        "SET tinhTrangXuat = ? " +
+                "UPDATE ChiTietPhieuXuatKho SET tinhTrangXuat = ? " +
                         "WHERE maPhieuXuat = ? AND maPT = ?";
-
         String sqlCapNhatPhieu =
-                "UPDATE PhieuXuatKho SET trangThai = N'Đã xuất' " +
-                        "WHERE maPhieuXuat = ? AND trangThai = N'Chờ xuất'";
+                "UPDATE PhieuXuatKho SET trangThai = ? " +
+                        "WHERE maPhieuXuat = ?";
 
         Connection conn = null;
 
         try {
             conn = getConnection();
-
-            if (conn == null) {
-                return false;
-            }
-
+            if (conn == null) return false;
             conn.setAutoCommit(false);
 
-            // 1. Khóa phiếu và kiểm tra trạng thái.
-            try (PreparedStatement ps = conn.prepareStatement(sqlKhoaPhieu)) {
+            String maPSC = null;
+            String ttHienTai = null;
+            try (PreparedStatement ps = conn.prepareStatement(
+                    "SELECT maPSC, trangThai FROM PhieuXuatKho WITH (UPDLOCK, HOLDLOCK) WHERE maPhieuXuat = ?")) {
                 ps.setString(1, maPX);
-
                 try (ResultSet rs = ps.executeQuery()) {
-                    if (!rs.next()
-                            || !"Chờ xuất".equals(rs.getString("trangThai"))) {
-                        throw new SQLException(
-                                "Phiếu không tồn tại hoặc không ở trạng thái Chờ xuất."
-                        );
-                    }
+                    if (!rs.next()) throw new SQLException("Phiếu xuất kho không tồn tại.");
+                    maPSC = rs.getString("maPSC");
+                    ttHienTai = rs.getString("trangThai");
                 }
             }
 
-            // 2. Đọc các dòng chi tiết.
+            if ("Đã xuất".equalsIgnoreCase(ttHienTai) || "DA_XUAT".equalsIgnoreCase(ttHienTai)) {
+                throw new SQLException("Phiếu xuất kho đã được xác nhận hoàn tất trước đó.");
+            }
+
             class ChiTiet {
                 String maPT;
                 int soLuongYeuCau;
                 int soLuongXuat;
-
                 ChiTiet(String maPT, int yeuCau, int xuat) {
                     this.maPT = maPT;
                     this.soLuongYeuCau = yeuCau;
@@ -411,10 +404,8 @@ public class PhieuXuat_DAO {
             }
 
             java.util.List<ChiTiet> ds = new java.util.ArrayList<>();
-
             try (PreparedStatement ps = conn.prepareStatement(sqlChiTiet)) {
                 ps.setString(1, maPX);
-
                 try (ResultSet rs = ps.executeQuery()) {
                     while (rs.next()) {
                         ds.add(new ChiTiet(
@@ -426,51 +417,36 @@ public class PhieuXuat_DAO {
                 }
             }
 
-            if (ds.isEmpty()) {
-                throw new SQLException("Phiếu xuất kho chưa có phụ tùng.");
-            }
+            if (ds.isEmpty()) throw new SQLException("Phiếu xuất kho chưa có phụ tùng.");
 
             boolean coHangDuocXuat = false;
+            boolean tatCaDaXuatDu = true;
 
             for (ChiTiet ct : ds) {
-                if (ct.soLuongXuat < 0
-                        || ct.soLuongXuat > ct.soLuongYeuCau) {
-                    throw new SQLException(
-                            "Số lượng xuất không hợp lệ: " + ct.maPT
-                    );
-                }
-
                 if (ct.soLuongXuat > 0) {
                     coHangDuocXuat = true;
-
-                    // 3. Trừ tồn kho có kiểm tra tồn thực tế.
                     try (PreparedStatement ps = conn.prepareStatement(sqlTruTon)) {
                         ps.setInt(1, ct.soLuongXuat);
                         ps.setString(2, ct.maPT);
                         ps.setInt(3, ct.soLuongXuat);
-
                         if (ps.executeUpdate() != 1) {
-                            throw new SQLException(
-                                    "Phụ tùng " + ct.maPT
-                                            + " không đủ tồn kho hoặc không tồn tại."
-                            );
+                            throw new SQLException("Phụ tùng " + ct.maPT + " không đủ tồn kho.");
                         }
                     }
                 }
 
                 String tinhTrang;
-
                 if (ct.soLuongXuat == 0) {
                     tinhTrang = "Không đủ tồn kho";
+                    tatCaDaXuatDu = false;
                 } else if (ct.soLuongXuat < ct.soLuongYeuCau) {
                     tinhTrang = "Xuất một phần";
+                    tatCaDaXuatDu = false;
                 } else {
                     tinhTrang = "Đã xuất";
                 }
 
-                // 4. Cập nhật trạng thái chi tiết.
-                try (PreparedStatement ps =
-                             conn.prepareStatement(sqlCapNhatChiTiet)) {
+                try (PreparedStatement ps = conn.prepareStatement(sqlCapNhatChiTiet)) {
                     ps.setString(1, tinhTrang);
                     ps.setString(2, maPX);
                     ps.setString(3, ct.maPT);
@@ -479,49 +455,54 @@ public class PhieuXuat_DAO {
             }
 
             if (!coHangDuocXuat) {
-                throw new SQLException(
-                        "Chưa có phụ tùng nào được xuất. Vui lòng kiểm tra số lượng."
-                );
+                throw new SQLException("Chưa có phụ tùng nào được xuất. Vui lòng kiểm tra số lượng.");
             }
 
-            // 5. Cập nhật trạng thái phiếu.
+            String trangThaiPX = tatCaDaXuatDu ? "Đã xuất" : "Xuất một phần";
             try (PreparedStatement ps = conn.prepareStatement(sqlCapNhatPhieu)) {
-                ps.setString(1, maPX);
+                ps.setString(1, trangThaiPX);
+                ps.setString(2, maPX);
+                ps.executeUpdate();
+            }
 
-                if (ps.executeUpdate() != 1) {
-                    throw new SQLException("Không cập nhật được trạng thái phiếu.");
+            if (maPSC != null) {
+                String ttPSC = tatCaDaXuatDu ? "DANG_SUA" : "CHO_SUA";
+                try (PreparedStatement ps = conn.prepareStatement(
+                        "UPDATE PhieuSuaChua SET trangThai = ?, maPhieuXuat = ? WHERE maPSC = ?")) {
+                    ps.setString(1, ttPSC);
+                    ps.setString(2, maPX);
+                    ps.setString(3, maPSC);
+                    ps.executeUpdate();
+                }
+                String ttPTN = tatCaDaXuatDu ? "Đang sửa" : "Chờ phụ tùng";
+                try (PreparedStatement ps = conn.prepareStatement(
+                        "UPDATE PhieuTiepNhan SET trangThaiXe = ? WHERE maPTN = (SELECT maPTN FROM PhieuSuaChua WHERE maPSC = ?)")) {
+                    ps.setString(1, ttPTN);
+                    ps.setString(2, maPSC);
+                    ps.executeUpdate();
                 }
             }
 
             conn.commit();
             return true;
-
         } catch (Exception e) {
             if (conn != null) {
-                try {
-                    conn.rollback();
-                } catch (SQLException ignored) {
-                }
+                try { conn.rollback(); } catch (SQLException ignored) {}
             }
-
             e.printStackTrace();
             return false;
-
         } finally {
             if (conn != null) {
-                try {
-                    conn.setAutoCommit(true);
-                } catch (SQLException ignored) {
-                }
+                try { conn.setAutoCommit(true); } catch (SQLException ignored) {}
             }
         }
     }
 
-
-    // Lấy các phiếu sửa chữa đang chờ phụ tùng
-    public DefaultTableModel layDanhSachPSCChoXuat()
-            throws SQLException {
-
+    // =========================================================
+    // 7. LẤY DANH SÁCH LỆNH SỬA CHỮA ĐANG CHỜ PHỤ TÙNG
+    // Nạp cả các phiếu chưa có phiếu xuất và phiếu đã xuất một phần.
+    // =========================================================
+    public DefaultTableModel layDanhSachPSCChoXuat() throws SQLException {
         String[] columns = {
                 "Mã phiếu SC",
                 "Mã khách hàng",
@@ -540,51 +521,57 @@ public class PhieuXuat_DAO {
             }
         };
 
-        String sql =
-                "SELECT p.maPSC, p.maKH, p.soVIN, " +
-                        "       pt.bienSoXe, p.maNV, p.ngayBD, " +
-                        "       p.ngayHoanThanhDuKien, p.trangThai " +
-                        "FROM PhieuSuaChua p " +
-                        "LEFT JOIN PhuongTien pt ON p.soVIN = pt.soVIN " +
-                        "WHERE (p.trangThai IN ('CHO_SUA', 'DANG_SUA', 'CHO_TIEP_NHAN') OR p.trangThai LIKE N'%sửa%' OR p.trangThai LIKE N'%chờ%') " +
-                        "AND EXISTS ( " +
-                        "    SELECT 1 FROM ChiTietSuaChua ct " +
-                        "    WHERE ct.maPSC = p.maPSC " +
-                        ") " +
-                        "AND NOT EXISTS ( " +
-                        "    SELECT 1 FROM PhieuXuatKho px " +
-                        "    WHERE px.maPSC = p.maPSC " +
-                        "      AND px.trangThai IN (N'Đã xuất', 'DA_XUAT') " +
-                        ") " +
-                        "ORDER BY p.ngayBD DESC";
+        String sql = """
+            SELECT p.maPSC, p.maKH, p.soVIN, pt.bienSoXe, p.maNV, p.ngayBD,
+                   p.ngayHoanThanhDuKien, p.trangThai
+            FROM PhieuSuaChua p
+            LEFT JOIN PhuongTien pt ON p.soVIN = pt.soVIN
+            WHERE (p.trangThai IN ('CHO_SUA', 'DANG_SUA', 'CHO_TIEP_NHAN', 'CHO_PHU_TUNG')
+                   OR p.trangThai LIKE N'%sửa%' OR p.trangThai LIKE N'%chờ%' OR p.trangThai LIKE N'%phụ tùng%')
+              AND EXISTS (SELECT 1 FROM ChiTietSuaChua ct WHERE ct.maPSC = p.maPSC)
+              AND EXISTS (
+                  SELECT 1 FROM ChiTietSuaChua ct
+                  LEFT JOIN (
+                      SELECT px.maPSC, cx.maPT, SUM(cx.soLuongXuat) AS daXuat
+                      FROM PhieuXuatKho px
+                      JOIN ChiTietPhieuXuatKho cx ON px.maPhieuXuat = cx.maPhieuXuat
+                      WHERE px.trangThai NOT IN ('DA_HUY', N'Đã hủy')
+                      GROUP BY px.maPSC, cx.maPT
+                  ) x ON x.maPSC = ct.maPSC AND x.maPT = ct.maPT
+                  WHERE ct.maPSC = p.maPSC AND (x.daXuat IS NULL OR x.daXuat < ct.soLuong)
+              )
+            ORDER BY p.ngayBD DESC
+        """;
 
-        try (PreparedStatement ps =
-                     getConnection().prepareStatement(sql)) {
+        try (PreparedStatement ps = getConnection().prepareStatement(sql);
+             ResultSet rs = ps.executeQuery()) {
 
-            try (ResultSet rs = ps.executeQuery()) {
-                while (rs.next()) {
-                    Timestamp tsBD = rs.getTimestamp("ngayBD");
-                    Date dHen = rs.getDate("ngayHoanThanhDuKien");
-                    LocalDateTime ngayBD = tsBD != null ? tsBD.toLocalDateTime() : null;
-                    LocalDate ngayHen = dHen != null ? dHen.toLocalDate() : null;
-                    model.addRow(new Object[]{
-                            rs.getString("maPSC"),
-                            rs.getString("maKH"),
-                            rs.getString("soVIN"),
-                            rs.getString("bienSoXe"),
-                            rs.getString("maNV"),
-                            ngayBD != null ? ngayBD.format(DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm")) : "—",
-                            ngayHen != null ? ngayHen.format(DateTimeFormatter.ofPattern("dd/MM/yyyy")) : "—",
-                            rs.getString("trangThai")
-                    });
-                }
+            while (rs.next()) {
+                Timestamp tsBD = rs.getTimestamp("ngayBD");
+                Date dHen = rs.getDate("ngayHoanThanhDuKien");
+                LocalDateTime ngayBD = tsBD != null ? tsBD.toLocalDateTime() : null;
+                LocalDate ngayHen = dHen != null ? dHen.toLocalDate() : null;
+                model.addRow(new Object[]{
+                        rs.getString("maPSC"),
+                        rs.getString("maKH"),
+                        rs.getString("soVIN"),
+                        rs.getString("bienSoXe"),
+                        rs.getString("maNV"),
+                        ngayBD != null ? ngayBD.format(DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm")) : "—",
+                        ngayHen != null ? ngayHen.format(DateTimeFormatter.ofPattern("dd/MM/yyyy")) : "—",
+                        rs.getString("trangThai")
+                });
             }
         }
 
         return model;
     }
 
-
+    // =========================================================
+    // 8. TẠO VÀ XÁC NHẬN XUẤT KHO (HỖ TRỢ XUẤT THIẾU & BỔ SUNG)
+    // Tự động kiểm tra nếu đã có phiếu xuất kho thì bổ sung vào phiếu cũ,
+    // trừ đúng số lượng xuất thêm, không trừ lại số lượng cũ.
+    // =========================================================
     public String taoVaXacNhanXuat(
             String maPSC,
             String maNV,
@@ -598,176 +585,197 @@ public class PhieuXuat_DAO {
             throw new SQLException("Không xác định được nhân viên xuất kho.");
         }
 
-        String maPX = "PXK" + LocalDateTime.now()
-                .format(DateTimeFormatter.ofPattern("yyMMddHHmmssSSS"));
-
         Connection conn = getConnection();
-        if (conn == null) {
-            throw new SQLException("Không kết nối được SQL Server.");
-        }
-
+        if (conn == null) throw new SQLException("Không kết nối được SQL Server.");
         boolean autoCommitCu = conn.getAutoCommit();
 
         try {
             conn.setAutoCommit(false);
 
-            // Không tạo phiếu xuất trùng cho cùng một phiếu sửa chữa.
-            try (PreparedStatement ps = conn.prepareStatement(
-                    "SELECT maPhieuXuat, trangThai "
-                            + "FROM PhieuXuatKho WITH (UPDLOCK, HOLDLOCK) "
-                            + "WHERE maPSC = ?")) {
+            String maPX = null;
+            boolean daCoPXK = false;
 
-                ps.setString(1, maPSC);
-
-                try (ResultSet rs = ps.executeQuery()) {
-                    if (rs.next()) {
-                        throw new SQLException(
-                                "Phiếu sửa chữa đã có phiếu xuất kho "
-                                        + rs.getString("maPhieuXuat")
-                                        + " với trạng thái " + rs.getString("trangThai")
-                                        + ". Không tạo phiếu trùng."
-                        );
+            // Kiểm tra xem phiếu sửa chữa đã có phiếu xuất kho nào chưa
+            try (PreparedStatement psCheck = conn.prepareStatement(
+                    "SELECT maPhieuXuat, trangThai FROM PhieuXuatKho WITH (UPDLOCK, HOLDLOCK) WHERE maPSC = ?")) {
+                psCheck.setString(1, maPSC.trim());
+                try (ResultSet rsCheck = psCheck.executeQuery()) {
+                    if (rsCheck.next()) {
+                        maPX = rsCheck.getString("maPhieuXuat");
+                        daCoPXK = true;
                     }
                 }
             }
 
-            // Tạo phiếu xuất.
-            String sqlHeader =
-                    "INSERT INTO PhieuXuatKho "
-                            + "(maPhieuXuat, maPSC, maNV, ngayXuat, trangThai, lyDoXuat) "
-                            + "VALUES (?, ?, ?, GETDATE(), N'Chờ xuất', ?)";
-
-            try (PreparedStatement ps = conn.prepareStatement(sqlHeader)) {
-                ps.setString(1, maPX);
-                ps.setString(2, maPSC);
-                ps.setString(3, maNV);
-                ps.setString(
-                        4,
-                        lyDoXuat == null || lyDoXuat.isBlank()
-                                ? "Xuất vật tư theo phiếu sửa chữa"
-                                : lyDoXuat
-                );
-                ps.executeUpdate();
+            if (!daCoPXK) {
+                // Tạo mới phiếu xuất kho
+                maPX = "PXK" + LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyMMddHHmmssSSS"));
+                String sqlHeader = "INSERT INTO PhieuXuatKho (maPhieuXuat, maPSC, maNV, ngayXuat, trangThai, lyDoXuat) " +
+                        "VALUES (?, ?, ?, GETDATE(), N'Chờ xuất', ?)";
+                try (PreparedStatement ps = conn.prepareStatement(sqlHeader)) {
+                    ps.setString(1, maPX);
+                    ps.setString(2, maPSC.trim());
+                    ps.setString(3, maNV.trim());
+                    ps.setString(4, (lyDoXuat == null || lyDoXuat.isBlank()) ? "Xuất vật tư theo phiếu sửa chữa" : lyDoXuat.trim());
+                    ps.executeUpdate();
+                }
             }
 
-            String sqlChiTiet =
-                    "INSERT INTO ChiTietPhieuXuatKho "
-                            + "(maPhieuXuat, maPT, soLuongYeuCau, soLuongXuat, "
-                            + "donGia, tinhTrangXuat) VALUES (?, ?, ?, ?, ?, ?)";
-
-            String sqlTruTon =
-                    "UPDATE Kho "
-                            + "SET soLuongTon = soLuongTon - ? "
-                            + "WHERE maPT = ? AND soLuongTon >= ?";
+            String sqlTruTon = "UPDATE Kho SET soLuongTon = soLuongTon - ? WHERE maPT = ? AND soLuongTon >= ?";
+            String sqlInsertCT = "INSERT INTO ChiTietPhieuXuatKho (maPhieuXuat, maPT, soLuongYeuCau, soLuongXuat, donGia, tinhTrangXuat) VALUES (?, ?, ?, ?, ?, ?)";
+            String sqlUpdateCT = "UPDATE ChiTietPhieuXuatKho SET soLuongXuat = soLuongXuat + ?, tinhTrangXuat = ? WHERE maPhieuXuat = ? AND maPT = ?";
 
             int soDongDaXuat = 0;
 
-            try (PreparedStatement psCT = conn.prepareStatement(sqlChiTiet);
-                 PreparedStatement psTon = conn.prepareStatement(sqlTruTon)) {
+            for (int i = 0; i < model.getRowCount(); i++) {
+                if (!Boolean.TRUE.equals(model.getValueAt(i, 0))) continue;
 
-                for (int i = 0; i < model.getRowCount(); i++) {
-                    if (!Boolean.TRUE.equals(model.getValueAt(i, 0))) {
-                        continue;
+                String maPT = String.valueOf(model.getValueAt(i, 2)).trim();
+                String tenPT = String.valueOf(model.getValueAt(i, 3)).trim();
+                int slYeuCau = Integer.parseInt(String.valueOf(model.getValueAt(i, 6)).trim());
+                int slXuatDotNay = Integer.parseInt(String.valueOf(model.getValueAt(i, 7)).trim());
+                String giaText = String.valueOf(model.getValueAt(i, 8)).replaceAll("[^0-9]", "");
+                java.math.BigDecimal donGia = new java.math.BigDecimal(giaText.isEmpty() ? "0" : giaText);
+
+                if (maPT.isBlank() || slYeuCau <= 0 || slXuatDotNay <= 0 || donGia.signum() < 0) {
+                    continue;
+                }
+
+                // 0. Đảm bảo phụ tùng thêm ngoài lệnh trên XuatKho_UI cũng được đồng bộ vào ChiTietSuaChua để thu ngân tính tiền đủ
+                try (PreparedStatement psCheckCTSC = conn.prepareStatement(
+                        "SELECT soLuong FROM ChiTietSuaChua WHERE maPSC = ? AND maPT = ?")) {
+                    psCheckCTSC.setString(1, maPSC.trim());
+                    psCheckCTSC.setString(2, maPT);
+                    try (ResultSet rsCTSC = psCheckCTSC.executeQuery()) {
+                        if (!rsCTSC.next()) {
+                            try (PreparedStatement psInsCTSC = conn.prepareStatement(
+                                    "INSERT INTO ChiTietSuaChua (maPSC, maPT, noiDungSC, tenPhuTung, soLuong, donGia, trangThai) VALUES (?, ?, N'Bổ sung khi xuất kho', ?, ?, ?, N'CHO_THUC_HIEN')")) {
+                                psInsCTSC.setString(1, maPSC.trim());
+                                psInsCTSC.setString(2, maPT);
+                                psInsCTSC.setString(3, tenPT);
+                                psInsCTSC.setInt(4, slYeuCau);
+                                psInsCTSC.setBigDecimal(5, donGia);
+                                psInsCTSC.executeUpdate();
+                            }
+                        }
                     }
+                }
 
-                    String maPT = String.valueOf(model.getValueAt(i, 2)).trim();
-                    int slYeuCau = Integer.parseInt(
-                            String.valueOf(model.getValueAt(i, 6)).trim()
-                    );
-                    int slXuat = Integer.parseInt(
-                            String.valueOf(model.getValueAt(i, 7)).trim()
-                    );
-                    String giaText = String.valueOf(model.getValueAt(i, 8))
-                            .replaceAll("[^0-9]", "");
-                    java.math.BigDecimal donGia =
-                            new java.math.BigDecimal(giaText.isEmpty() ? "0" : giaText);
-
-                    if (maPT.isBlank() || slYeuCau <= 0
-                            || slXuat < 0 || slXuat > slYeuCau
-                            || donGia.signum() < 0) {
-                        throw new SQLException(
-                                "Dữ liệu không hợp lệ tại phụ tùng " + maPT
-                        );
-                    }
-
-                    if (slXuat == 0) {
-                        throw new SQLException(
-                                "Số lượng thực xuất phải lớn hơn 0 cho phụ tùng " + maPT
-                        );
-                    }
-
-                    // Trừ tồn kho có điều kiện. Nếu không đủ thì rollback toàn bộ.
-                    psTon.setInt(1, slXuat);
+                // 1. Trừ tồn kho theo số lượng thực xuất đợt này
+                try (PreparedStatement psTon = conn.prepareStatement(sqlTruTon)) {
+                    psTon.setInt(1, slXuatDotNay);
                     psTon.setString(2, maPT);
-                    psTon.setInt(3, slXuat);
-
+                    psTon.setInt(3, slXuatDotNay);
                     if (psTon.executeUpdate() != 1) {
-                        throw new SQLException(
-                                "Phụ tùng " + maPT
-                                        + " không tồn tại hoặc không đủ tồn kho."
-                        );
+                        throw new SQLException("Phụ tùng " + maPT + " không đủ tồn kho để xuất thêm " + slXuatDotNay + " cái.");
                     }
-
-                    String tinhTrang = slXuat < slYeuCau
-                            ? "Xuất một phần"
-                            : "Đã xuất";
-
-                    psCT.setString(1, maPX);
-                    psCT.setString(2, maPT);
-                    psCT.setInt(3, slYeuCau);
-                    psCT.setInt(4, slXuat);
-                    psCT.setBigDecimal(5, donGia);
-                    psCT.setString(6, tinhTrang);
-                    psCT.addBatch();
-
-                    soDongDaXuat++;
                 }
 
-                if (soDongDaXuat == 0) {
-                    throw new SQLException("Bạn chưa chọn phụ tùng nào để xuất.");
+                // 2. Ghi nhận vào ChiTietPhieuXuatKho
+                boolean daCoChiTiet = false;
+                int daXuatCu = 0;
+                try (PreparedStatement psFindCT = conn.prepareStatement(
+                        "SELECT soLuongXuat FROM ChiTietPhieuXuatKho WITH (UPDLOCK, HOLDLOCK) WHERE maPhieuXuat = ? AND maPT = ?")) {
+                    psFindCT.setString(1, maPX);
+                    psFindCT.setString(2, maPT);
+                    try (ResultSet rsFind = psFindCT.executeQuery()) {
+                        if (rsFind.next()) {
+                            daCoChiTiet = true;
+                            daXuatCu = rsFind.getInt("soLuongXuat");
+                        }
+                    }
                 }
 
-                psCT.executeBatch();
+                int tongXuatMoi = daXuatCu + slXuatDotNay;
+                if (tongXuatMoi > slYeuCau) {
+                    throw new SQLException("Tổng xuất phụ tùng " + maPT + " (" + tongXuatMoi + ") vượt quá số lượng yêu cầu (" + slYeuCau + ").");
+                }
+                String tinhTrang = (tongXuatMoi >= slYeuCau) ? "Đã xuất" : "Xuất một phần";
+
+                if (daCoChiTiet) {
+                    try (PreparedStatement psUpCT = conn.prepareStatement(sqlUpdateCT)) {
+                        psUpCT.setInt(1, slXuatDotNay);
+                        psUpCT.setString(2, tinhTrang);
+                        psUpCT.setString(3, maPX);
+                        psUpCT.setString(4, maPT);
+                        psUpCT.executeUpdate();
+                    }
+                } else {
+                    try (PreparedStatement psInsCT = conn.prepareStatement(sqlInsertCT)) {
+                        psInsCT.setString(1, maPX);
+                        psInsCT.setString(2, maPT);
+                        psInsCT.setInt(3, slYeuCau);
+                        psInsCT.setInt(4, slXuatDotNay);
+                        psInsCT.setBigDecimal(5, donGia);
+                        psInsCT.setString(6, tinhTrang);
+                        psInsCT.executeUpdate();
+                    }
+                }
+                soDongDaXuat++;
             }
 
-            // Chỉ đổi trạng thái sau khi lưu chi tiết và trừ kho thành công.
+            if (soDongDaXuat == 0) {
+                throw new SQLException("Bạn chưa chọn phụ tùng nào hợp lệ để xuất kho.");
+            }
+
+            // 3. Kiểm tra xem toàn bộ các hạng mục phụ tùng yêu cầu đã xuất đủ hay chưa
+            boolean tatCaDaDu = true;
+            String sqlCheckDu = """
+                SELECT COUNT(*)
+                FROM ChiTietSuaChua ct
+                LEFT JOIN (
+                    SELECT px.maPSC, cx.maPT, SUM(cx.soLuongXuat) AS daXuat
+                    FROM PhieuXuatKho px
+                    JOIN ChiTietPhieuXuatKho cx ON px.maPhieuXuat = cx.maPhieuXuat
+                    WHERE px.trangThai NOT IN ('DA_HUY', N'Đã hủy')
+                    GROUP BY px.maPSC, cx.maPT
+                ) x ON x.maPSC = ct.maPSC AND x.maPT = ct.maPT
+                WHERE ct.maPSC = ? AND (x.daXuat IS NULL OR x.daXuat < ct.soLuong)
+            """;
+            try (PreparedStatement psCheckDu = conn.prepareStatement(sqlCheckDu)) {
+                psCheckDu.setString(1, maPSC.trim());
+                try (ResultSet rsCheckDu = psCheckDu.executeQuery()) {
+                    if (rsCheckDu.next() && rsCheckDu.getInt(1) > 0) {
+                        tatCaDaDu = false;
+                    }
+                }
+            }
+
+            String trangThaiPX = tatCaDaDu ? "Đã xuất" : "Xuất một phần";
             try (PreparedStatement ps = conn.prepareStatement(
-                    "UPDATE PhieuXuatKho SET trangThai = N'Đã xuất' "
-                            + "WHERE maPhieuXuat = ? AND trangThai = N'Chờ xuất'")) {
-                ps.setString(1, maPX);
-
-                if (ps.executeUpdate() != 1) {
-                    throw new SQLException("Không cập nhật được trạng thái phiếu xuất.");
-                }
+                    "UPDATE PhieuXuatKho SET trangThai = ? WHERE maPhieuXuat = ?")) {
+                ps.setString(1, trangThaiPX);
+                ps.setString(2, maPX);
+                ps.executeUpdate();
             }
 
+            // Cập nhật trạng thái phiếu sửa chữa: nếu xuất thiếu thì GIỮ Ở TRẠNG THÁI 'CHO_SUA' (Chờ phụ tùng)
+            String trangThaiPSC = tatCaDaDu ? "DANG_SUA" : "CHO_SUA";
             try (PreparedStatement psUpdatePSC = conn.prepareStatement(
-                    "UPDATE PhieuSuaChua SET maPhieuXuat = ? WHERE maPSC = ?")) {
+                    "UPDATE PhieuSuaChua SET maPhieuXuat = ?, trangThai = ? WHERE maPSC = ?")) {
                 psUpdatePSC.setString(1, maPX);
-                psUpdatePSC.setString(2, maPSC);
+                psUpdatePSC.setString(2, trangThaiPSC);
+                psUpdatePSC.setString(3, maPSC.trim());
                 psUpdatePSC.executeUpdate();
+            }
+
+            String ttPTN = tatCaDaDu ? "Đang sửa" : "Chờ phụ tùng";
+            try (PreparedStatement psPTN = conn.prepareStatement(
+                    "UPDATE PhieuTiepNhan SET trangThaiXe = ? WHERE maPTN = (SELECT maPTN FROM PhieuSuaChua WHERE maPSC = ?)")) {
+                psPTN.setString(1, ttPTN);
+                psPTN.setString(2, maPSC.trim());
+                psPTN.executeUpdate();
             }
 
             conn.commit();
             return maPX;
 
         } catch (Exception ex) {
-            try {
-                conn.rollback();
-            } catch (SQLException ignored) {
-            }
-
-            if (ex instanceof SQLException) {
-                throw (SQLException) ex;
-            }
+            try { conn.rollback(); } catch (SQLException ignored) {}
+            if (ex instanceof SQLException) throw (SQLException) ex;
             throw new SQLException("Lỗi khi xác nhận xuất kho: " + ex.getMessage(), ex);
-
         } finally {
-            try {
-                conn.setAutoCommit(autoCommitCu);
-            } catch (SQLException ignored) {
-            }
+            try { conn.setAutoCommit(autoCommitCu); } catch (SQLException ignored) {}
         }
     }
-
 }

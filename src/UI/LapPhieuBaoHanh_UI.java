@@ -509,7 +509,8 @@ public class LapPhieuBaoHanh_UI extends JPanel {
         String sql = "SELECT k.hoTen, k.soDT, h.tienDichVu, h.tienPhuTung, h.tongTien, pt.bienSoXe, pt.hangXe, pt.dongXe "
                 + "FROM dbo.HoaDon h "
                 + "LEFT JOIN dbo.KhachHang k ON k.maKH = h.maKH "
-                + "LEFT JOIN dbo.PhuongTien pt ON pt.maKH = h.maKH "
+                + "LEFT JOIN dbo.PhieuSuaChua sc ON sc.maPSC = h.soPhieuSC "
+                + "LEFT JOIN dbo.PhuongTien pt ON (pt.soVIN = sc.soVIN OR (sc.soVIN IS NULL AND pt.maKH = h.maKH)) "
                 + "WHERE h.maHD = ? "
                 + "ORDER BY pt.bienSoXe";
 

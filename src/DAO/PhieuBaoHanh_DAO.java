@@ -413,21 +413,7 @@ public class PhieuBaoHanh_DAO {
                 }
 
                 if (maPT == null || daDungMaPT.contains(maPT)) {
-                    try (PreparedStatement psPT = c.prepareStatement("SELECT maPT FROM PhuTung ORDER BY maPT")) {
-                        try (ResultSet rsPT = psPT.executeQuery()) {
-                            while (rsPT.next()) {
-                                String cand = rsPT.getString("maPT");
-                                if (!daDungMaPT.contains(cand)) {
-                                    maPT = cand;
-                                    break;
-                                }
-                            }
-                        }
-                    }
-                }
-
-                if (maPT == null) {
-                    maPT = "PT001";
+                    throw new SQLException("Hạng mục [" + tenHangMuc + "] chưa có mã phụ tùng/dịch vụ hợp lệ hoặc bị trùng trên phiếu bảo hành.");
                 }
                 daDungMaPT.add(maPT);
 
@@ -570,12 +556,12 @@ public class PhieuBaoHanh_DAO {
                 }
             }
 
-            // 1.2 Nếu ChiTietDichVuHoaDon chưa có, tìm từ ChiTietCongViecSuaChua
+            // 1.2 Nếu ChiTietDichVuHoaDon chưa có, tìm từ ChiTietCongViecSuaChua theo soPhieuSC trước
             if (list.isEmpty()) {
                 String sqlPSC = "SELECT cv.noiDungCongViec FROM ChiTietCongViecSuaChua cv " +
                         "WHERE cv.maPSC IN (" +
                         "  SELECT sc.maPSC FROM PhieuSuaChua sc " +
-                        "  JOIN HoaDon h ON (sc.maKH = h.maKH OR h.ghiChu LIKE '%' + sc.maPSC + '%') " +
+                        "  JOIN HoaDon h ON (h.soPhieuSC = sc.maPSC OR (h.soPhieuSC IS NULL AND (h.ghiChu LIKE '%' + sc.maPSC + '%' OR sc.maKH = h.maKH))) " +
                         "  WHERE h.maHD = ?" +
                         ") ORDER BY cv.stt";
                 try (PreparedStatement ps = c.prepareStatement(sqlPSC)) {
@@ -621,13 +607,13 @@ public class PhieuBaoHanh_DAO {
                 }
             }
 
-            // 2.2 Nếu ChiTietHoaDon chưa có, tìm từ ChiTietSuaChua
+            // 2.2 Nếu ChiTietHoaDon chưa có, tìm từ ChiTietSuaChua theo soPhieuSC trước
             boolean coPhuTung = list.stream().anyMatch(ChiTietPhieuBaoHanh::laPhuTung);
             if (!coPhuTung) {
                 String sqlPTSuaChua = "SELECT ct.maPT, ct.tenPhuTung, ct.noiDungSC FROM ChiTietSuaChua ct " +
                         "WHERE ct.maPSC IN (" +
                         "  SELECT sc.maPSC FROM PhieuSuaChua sc " +
-                        "  JOIN HoaDon h ON (sc.maKH = h.maKH OR h.ghiChu LIKE '%' + sc.maPSC + '%') " +
+                        "  JOIN HoaDon h ON (h.soPhieuSC = sc.maPSC OR (h.soPhieuSC IS NULL AND (h.ghiChu LIKE '%' + sc.maPSC + '%' OR sc.maKH = h.maKH))) " +
                         "  WHERE h.maHD = ?" +
                         ")";
                 try (PreparedStatement ps = c.prepareStatement(sqlPTSuaChua)) {
@@ -788,6 +774,9 @@ public class PhieuBaoHanh_DAO {
                 LocalDate ngayLap = dLap != null ? dLap.toLocalDate() : (dBD != null ? dBD.toLocalDate() : null);
                 LocalDate ngayBD = dBD != null ? dBD.toLocalDate() : null;
                 LocalDate ngayKT = dKT != null ? dKT.toLocalDate() : null;
+                if (ngayKT != null && ngayKT.isBefore(LocalDate.now()) && "Còn hạn".equalsIgnoreCase(trangThai)) {
+                    trangThai = "Hết hạn";
+                }
 
                 String dsSuaChua = rs.getString("dsSuaChua");
                 String dsPhuTung = rs.getString("dsPhuTung");
@@ -817,11 +806,15 @@ public class PhieuBaoHanh_DAO {
     }
 
     public ArrayList<PhieuBaoHanh> traCuu(String tuKhoa, int tieuChi, String tinhTrang, String loaiBaoHanh) {
+        return traCuuTuDanhSach(layTatCa(), tuKhoa, tieuChi, tinhTrang, loaiBaoHanh);
+    }
+
+    public ArrayList<PhieuBaoHanh> traCuuTuDanhSach(List<PhieuBaoHanh> source, String tuKhoa, int tieuChi, String tinhTrang, String loaiBaoHanh) {
         String q = tuKhoa == null ? "" : tuKhoa.trim().toLowerCase();
         String qNorm = q.replaceAll("[\\s\\-\\.]", "");
 
         ArrayList<PhieuBaoHanh> result = new ArrayList<>();
-        ArrayList<PhieuBaoHanh> source = layTatCa();
+        if (source == null) return result;
 
         for (PhieuBaoHanh p : source) {
             // 1. So khớp trạng thái

@@ -199,22 +199,59 @@ public class ChucVu_DAO {
             }
         }
 
-        String sql = "UPDATE ChucVu SET tenChucVu = ?, moTa = ? WHERE maCV = ?";
-        try (PreparedStatement ps = con.prepareStatement(sql)) {
-            ps.setString(1, tenMoi);
-            ps.setString(2, cv.getMoTa() != null ? cv.getMoTa().trim() : "");
-            ps.setString(3, cv.getMaCV().trim());
-            int n = ps.executeUpdate();
+        boolean prevAutoCommit = con.getAutoCommit();
+        con.setAutoCommit(false);
+        try {
+            boolean doiTen = tenCu != null && !tenCu.trim().equalsIgnoreCase(tenMoi);
+            if (doiTen) {
+                String tmpMa = ("_TMP_" + cv.getMaCV().trim());
+                if (tmpMa.length() > 20) tmpMa = tmpMa.substring(0, 20);
+                String tmpTen = tenMoi + "_TMP_" + System.currentTimeMillis();
 
-            // Nếu đổi tên thành công, đồng bộ cập nhật vào bảng NhanVien cho những nhân viên đang giữ chức vụ cũ
-            if (n > 0 && tenCu != null && !tenCu.trim().equalsIgnoreCase(tenMoi)) {
-                try (PreparedStatement psNV = con.prepareStatement("UPDATE NhanVien SET chucVu = ? WHERE chucVu = ?")) {
-                    psNV.setString(1, tenMoi);
-                    psNV.setString(2, tenCu.trim());
-                    psNV.executeUpdate();
+                try (PreparedStatement psTmp = con.prepareStatement("INSERT INTO ChucVu (maCV, tenChucVu, moTa) VALUES (?, ?, '')")) {
+                    psTmp.setString(1, tmpMa);
+                    psTmp.setString(2, tmpTen);
+                    psTmp.executeUpdate();
+                }
+                try (PreparedStatement psMove1 = con.prepareStatement("UPDATE NhanVien SET chucVu = ? WHERE chucVu = ?")) {
+                    psMove1.setString(1, tmpTen);
+                    psMove1.setString(2, tenCu.trim());
+                    psMove1.executeUpdate();
+                }
+                int n;
+                try (PreparedStatement ps = con.prepareStatement("UPDATE ChucVu SET tenChucVu = ?, moTa = ? WHERE maCV = ?")) {
+                    ps.setString(1, tenMoi);
+                    ps.setString(2, cv.getMoTa() != null ? cv.getMoTa().trim() : "");
+                    ps.setString(3, cv.getMaCV().trim());
+                    n = ps.executeUpdate();
+                }
+                try (PreparedStatement psMove2 = con.prepareStatement("UPDATE NhanVien SET chucVu = ? WHERE chucVu = ?")) {
+                    psMove2.setString(1, tenMoi);
+                    psMove2.setString(2, tmpTen);
+                    psMove2.executeUpdate();
+                }
+                try (PreparedStatement psDelTmp = con.prepareStatement("DELETE FROM ChucVu WHERE maCV = ?")) {
+                    psDelTmp.setString(1, tmpMa);
+                    psDelTmp.executeUpdate();
+                }
+                con.commit();
+                return n > 0;
+            } else {
+                String sql = "UPDATE ChucVu SET tenChucVu = ?, moTa = ? WHERE maCV = ?";
+                try (PreparedStatement ps = con.prepareStatement(sql)) {
+                    ps.setString(1, tenMoi);
+                    ps.setString(2, cv.getMoTa() != null ? cv.getMoTa().trim() : "");
+                    ps.setString(3, cv.getMaCV().trim());
+                    int n = ps.executeUpdate();
+                    con.commit();
+                    return n > 0;
                 }
             }
-            return n > 0;
+        } catch (SQLException ex) {
+            try { con.rollback(); } catch (SQLException ignored) {}
+            throw ex;
+        } finally {
+            try { con.setAutoCommit(prevAutoCommit); } catch (SQLException ignored) {}
         }
     }
 

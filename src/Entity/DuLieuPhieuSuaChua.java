@@ -13,6 +13,7 @@ public final class DuLieuPhieuSuaChua {
     private final String maTiepNhan;
     private final String maKyThuatVien;
     private final LocalDate ngayHen;
+    private final String gioHen;
     private final String ghiChu;
     private final String trangThai;
     private final List<ChiTietDichVu> phuTungs;
@@ -25,13 +26,25 @@ public final class DuLieuPhieuSuaChua {
             String ghiChu,
             List<ChiTietDichVu> phuTungs,
             List<CongViec> congViecs) {
-        this(maTiepNhan, maKyThuatVien, ngayHen, ghiChu, "CHO_SUA", phuTungs, congViecs);
+        this(maTiepNhan, maKyThuatVien, ngayHen, null, ghiChu, "CHO_SUA", phuTungs, congViecs);
     }
 
     public DuLieuPhieuSuaChua(
             String maTiepNhan,
             String maKyThuatVien,
             LocalDate ngayHen,
+            String ghiChu,
+            String trangThai,
+            List<ChiTietDichVu> phuTungs,
+            List<CongViec> congViecs) {
+        this(maTiepNhan, maKyThuatVien, ngayHen, null, ghiChu, trangThai, phuTungs, congViecs);
+    }
+
+    public DuLieuPhieuSuaChua(
+            String maTiepNhan,
+            String maKyThuatVien,
+            LocalDate ngayHen,
+            String gioHen,
             String ghiChu,
             String trangThai,
             List<ChiTietDichVu> phuTungs,
@@ -54,6 +67,7 @@ public final class DuLieuPhieuSuaChua {
         this.maTiepNhan = maTiepNhan.trim();
         this.maKyThuatVien = (maKyThuatVien == null || maKyThuatVien.isBlank()) ? null : maKyThuatVien.trim();
         this.ngayHen = ngayHen;
+        this.gioHen = (gioHen == null || gioHen.isBlank() || "Chưa có giờ".equalsIgnoreCase(gioHen.trim())) ? null : gioHen.trim();
         this.ghiChu = ghiChu == null ? "" : ghiChu.trim();
         this.trangThai = (trangThai == null || trangThai.isBlank()) ? "CHO_SUA" : trangThai.trim();
 
@@ -95,6 +109,10 @@ public final class DuLieuPhieuSuaChua {
 
     public LocalDate getNgayHen() {
         return ngayHen;
+    }
+
+    public String getGioHen() {
+        return gioHen;
     }
 
     public String getGhiChu() {

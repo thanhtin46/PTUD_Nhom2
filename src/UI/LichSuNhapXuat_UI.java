@@ -371,6 +371,12 @@ public class LichSuNhapXuat_UI extends JPanel {
 
         dsHienThi.clear();
         dsHienThi.addAll(ketQua);
+
+        // Xóa bảng chi tiết trước khi nạp lại bảng phiếu để dòng đầu tự nạp chi tiết đúng
+        modelChiTiet.setRowCount(0);
+        lblTieuDeChiTiet.setText("Chi tiết phụ tùng: (Chưa chọn phiếu)");
+        lblTongChiTiet.setText("Tổng mặt hàng: 0 | Tổng SL: 0 | Tổng tiền: 0 đ");
+
         napBangPhieu(dsHienThi);
         capNhatKPI(dsHienThi);
 
@@ -378,11 +384,6 @@ public class LichSuNhapXuat_UI extends JPanel {
         if (dsHienThi.isEmpty() && kiemTraNgoaiLeThoiGian) {
             JOptionPane.showMessageDialog(this, "Ngoại lệ E1: Không tìm thấy lịch sử nhập xuất phù hợp với điều kiện tra cứu!", "Thông báo", JOptionPane.INFORMATION_MESSAGE);
         }
-
-        // Xóa bảng chi tiết
-        modelChiTiet.setRowCount(0);
-        lblTieuDeChiTiet.setText("Chi tiết phụ tùng: (Chưa chọn phiếu)");
-        lblTongChiTiet.setText("Tổng mặt hàng: 0 | Tổng SL: 0 | Tổng tiền: 0 đ");
     }
 
     /**

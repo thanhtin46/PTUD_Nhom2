@@ -481,11 +481,9 @@ public class TraCuuBaoHanh_UI extends JPanel {
         int criterion = cboTieuChi.getSelectedIndex();
         model.setRowCount(0);
 
-        // Lấy danh sách phiếu bảo hành theo truy vấn động đầy đủ
-        dsHienTai = dao.traCuu(q, criterion, locTinhTrang, locLoaiHangMuc);
-
-        // Cập nhật thẻ KPI
+        // Truy vấn 1 lần từ SQL và lọc trên danh sách vừa lấy
         List<PhieuBaoHanh> tatCa = dao.layTatCa();
+        dsHienTai = dao.traCuuTuDanhSach(tatCa, q, criterion, locTinhTrang, locLoaiHangMuc);
         int tongPhieu = tatCa.size();
         int conHan = 0;
         int coSC = 0;

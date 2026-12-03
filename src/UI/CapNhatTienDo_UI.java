@@ -244,6 +244,14 @@ public class CapNhatTienDo_UI extends JPanel {
             case "DA_PHAN_CONG":
                 return "Đã phân công";
 
+            case "DA_THANH_TOAN":
+            case "ĐÃ THANH TOÁN":
+                return "Đã thanh toán";
+
+            case "DA_HUY":
+            case "ĐÃ HỦY":
+                return "Đã hủy";
+
             case "CHO_TIEP_NHAN":
                 return "Chờ tiếp nhận";
 
@@ -315,8 +323,11 @@ public class CapNhatTienDo_UI extends JPanel {
 
         int dem = 0;
 
-        try (Connection con = ConnectDB.getInstance().getConnection();
-             PreparedStatement ps = con.prepareStatement(sql);
+        Connection con = ConnectDB.getInstance().getConnection();
+        if (con == null) {
+            return;
+        }
+        try (PreparedStatement ps = con.prepareStatement(sql);
              ResultSet rs = ps.executeQuery()) {
 
             while (rs.next()) {
@@ -357,8 +368,7 @@ public class CapNhatTienDo_UI extends JPanel {
                 long tienPhuTung = rs.getBigDecimal("tienPhuTung").longValue();
 
                 long tongTruocVAT = tienCong + tienPhuTung;
-                long vat = (long) (tongTruocVAT * 0.08);
-                long tongChiPhi = tongTruocVAT + vat;
+                long tongChiPhi = tongTruocVAT;
 
                 java.sql.Timestamp ngay =
                         rs.getTimestamp("ngayTiepNhan");
@@ -428,16 +438,79 @@ public class CapNhatTienDo_UI extends JPanel {
 
         String trangThaiSQL = chuyenTrangThaiSQL(tienDoMoi);
 
+        // Chặn thay đổi tiến độ nếu phiếu đã thanh toán hoặc đã hủy trong CSDL
+        Connection conCheck = ConnectDB.getInstance().getConnection();
+        if (conCheck != null) {
+            try (PreparedStatement psTT = conCheck.prepareStatement(
+                    "SELECT trangThai FROM PhieuSuaChua WHERE maPSC = ?")) {
+                psTT.setString(1, maPSC);
+                try (ResultSet rsTT = psTT.executeQuery()) {
+                    if (rsTT.next()) {
+                        String ttHienTai = rsTT.getString("trangThai");
+                        if ("DA_THANH_TOAN".equalsIgnoreCase(ttHienTai)
+                                || "DA_HUY".equalsIgnoreCase(ttHienTai)
+                                || "Đã thanh toán".equalsIgnoreCase(ttHienTai)
+                                || "Đã hủy".equalsIgnoreCase(ttHienTai)) {
+                            JOptionPane.showMessageDialog(
+                                    this,
+                                    "Phiếu sửa chữa " + maPSC + " đã thanh toán hoặc đã hủy, không thể thay đổi tiến độ!",
+                                    "Không thể cập nhật",
+                                    JOptionPane.WARNING_MESSAGE
+                            );
+                            return;
+                        }
+                    }
+                }
+            } catch (SQLException ignored) {}
+        }
+
+        // Chặn hoàn thành nếu phiếu sửa chữa có phụ tùng nhưng chưa xuất kho đủ
+        if ("HOAN_THANH".equalsIgnoreCase(trangThaiSQL) || "Hoàn thành".equalsIgnoreCase(tienDoMoi)) {
+            DAO.PhieuXuat_DAO pxkDAO = new DAO.PhieuXuat_DAO();
+            try {
+                if (!pxkDAO.daXuatKhoChoPSC(maPSC)) {
+                    JOptionPane.showMessageDialog(
+                            this,
+                            "Phiếu sửa chữa " + maPSC + " còn phụ tùng chưa được xuất kho hoàn tất!\n" +
+                            "Vui lòng thực hiện xuất kho phụ tùng trước khi cập nhật hoàn thành sửa chữa.",
+                            "Chưa xuất đủ phụ tùng",
+                            JOptionPane.WARNING_MESSAGE
+                    );
+                    return;
+                }
+            } catch (SQLException ex) {
+                JOptionPane.showMessageDialog(this, "Lỗi kiểm tra xuất kho: " + ex.getMessage(), "Lỗi SQL", JOptionPane.ERROR_MESSAGE);
+                return;
+            }
+        }
+
+        // Chặn chuyển sang 'Đang sửa' nếu phiếu có phụ tùng nhưng chưa xuất kho nào
+        if ("DANG_SUA".equalsIgnoreCase(trangThaiSQL) || "Đang sửa".equalsIgnoreCase(tienDoMoi)) {
+            DAO.PhieuXuat_DAO pxkDAO = new DAO.PhieuXuat_DAO();
+            try {
+                if (!pxkDAO.daXuatKhoChoPSC(maPSC)) {
+                    JOptionPane.showMessageDialog(
+                            this,
+                            "Phiếu sửa chữa " + maPSC + " có phụ tùng chưa được xuất kho.\n" +
+                            "Trạng thái hợp lệ hiện tại là 'Chờ phụ tùng'. Vui lòng xuất kho trước khi chuyển sang 'Đang sửa'.",
+                            "Chờ phụ tùng",
+                            JOptionPane.WARNING_MESSAGE
+                    );
+                    return;
+                }
+            } catch (SQLException ignored) {}
+        }
+
         String sql =
                 "UPDATE PhieuSuaChua SET trangThai = ? " +
                         "WHERE maPSC = ?";
         String sqlPTN =
                 "UPDATE PhieuTiepNhan SET trangThaiXe = ? " +
                         "WHERE maPTN = (SELECT maPTN FROM PhieuSuaChua WHERE maPSC = ?) " +
-                        "   OR maPTN = ? " +
-                        "   OR ('TN' + SUBSTRING(?, 3, 18)) = maPTN";
+                        "   OR maPTN = ?";
 
-        try (Connection con = ConnectDB.getInstance().getConnection()) {
+        try {
+            Connection con = ConnectDB.getInstance().getConnection();
             if (con != null) {
                 try (PreparedStatement ps = con.prepareStatement(sql)) {
                     ps.setString(1, trangThaiSQL);
@@ -448,7 +521,6 @@ public class CapNhatTienDo_UI extends JPanel {
                     psPTN.setString(1, tienDoMoi);
                     psPTN.setString(2, maPSC);
                     psPTN.setString(3, maPSC);
-                    psPTN.setString(4, maPSC);
                     psPTN.executeUpdate();
                 }
             }
@@ -559,6 +631,7 @@ public class CapNhatTienDo_UI extends JPanel {
             JOptionPane.showMessageDialog(this, "Vui lòng chọn một phiếu trong bảng để xem chi tiết!", "Thông báo", JOptionPane.WARNING_MESSAGE);
             return;
         }
+        dong = table.convertRowIndexToModel(dong);
         String maPSC = model.getValueAt(dong, 0).toString().trim();
 
         if (!BaoVeQuyen.phieu(maPSC)) {
@@ -578,8 +651,12 @@ public class CapNhatTienDo_UI extends JPanel {
         WHERE maPSC = ?
         """;
 
-        try (Connection con = ConnectDB.getInstance().getConnection();
-             PreparedStatement ps = con.prepareStatement(sql)) {
+        Connection con = ConnectDB.getInstance().getConnection();
+        if (con == null) {
+            JOptionPane.showMessageDialog(this, "Không có kết nối CSDL!");
+            return;
+        }
+        try (PreparedStatement ps = con.prepareStatement(sql)) {
 
             ps.setString(1, maPSC);
 

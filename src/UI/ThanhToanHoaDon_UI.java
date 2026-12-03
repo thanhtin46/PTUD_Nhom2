@@ -10,6 +10,7 @@ import Entity.KhoDuLieu;
 import Entity.NhanVien;
 import Entity.PhieuTiepNhan;
 import Entity.PhuTung;
+import java.sql.*;
 
 import javax.swing.*;
 import javax.swing.border.EmptyBorder;
@@ -1482,6 +1483,7 @@ public class ThanhToanHoaDon_UI extends JPanel {
     // CÁC HÀM XỬ LÝ DỮ LIỆU SỬA CHỮA
     // ===============================================================
     private void khoiTaoDuLieu() {
+        kho.dongBoTuSQLServer();
         txtMaHD.setText(hoaDonDAO.sinhMaHoaDonTuDong());
         txtNgay.setText(LocalDate.now().format(DateTimeFormatter.ofPattern("dd/MM/yyyy")));
 
@@ -1490,25 +1492,78 @@ public class ThanhToanHoaDon_UI extends JPanel {
         dsPhieuDangChon.clear();
         cboKhachHang.addItem("-- Chọn khách hàng có xe cần thanh toán --");
 
+        DAO.PhieuXuat_DAO pxkDAO = new DAO.PhieuXuat_DAO();
+        Connection conCheck = ConnectDB.ConnectDB.getInstance().getConnection();
+
         for (PhieuTiepNhan ptn : kho.getPhieuTiepNhans()) {
-            String td = ptn.getTienDo() != null ? ptn.getTienDo() : "";
-            // Cho phép thanh toán các xe đã hoàn thành hoặc đang xử lý dịch vụ
-            boolean hopLe = td.contains("Hoàn thành") || td.contains("hoàn thành") || td.contains("sửa") || td.contains("Sửa")
-                    || td.contains("Chờ") || td.equalsIgnoreCase("HOAN_THANH") || td.equalsIgnoreCase("DANG_SUA") || td.equalsIgnoreCase("CHO_THANH_TOAN");
-            if (hopLe) {
-                boolean daLap = false;
-                for (HoaDon hd : kho.getHoaDons()) {
-                    if (ptn.getSoPhieu().equalsIgnoreCase(hd.getSoPhieuSC()) && !HoaDon.DA_HUY.equals(hd.getTrangThai())) {
-                        daLap = true;
-                        break;
+            String soPhieu = ptn.getSoPhieu();
+            if (soPhieu == null || soPhieu.isBlank()) continue;
+
+            String maPSC = null;
+            String ttPSC = null;
+            if (conCheck != null) {
+                try {
+                    maPSC = DAO.LienKetPhieu.maSuaChua(conCheck, soPhieu);
+                    try (PreparedStatement psPSC = conCheck.prepareStatement(
+                            "SELECT trangThai FROM PhieuSuaChua WHERE maPSC = ?")) {
+                        psPSC.setString(1, maPSC);
+                        try (ResultSet rsPSC = psPSC.executeQuery()) {
+                            if (rsPSC.next()) {
+                                ttPSC = rsPSC.getString("trangThai");
+                            }
+                        }
                     }
-                }
-                if (!daLap) {
-                    dsPhieuDangChon.add(ptn);
-                    String hangDongXe = (ptn.getHangXe() != null && !ptn.getHangXe().isBlank()) ? (" (" + ptn.getHangXe() + " " + ptn.getLoaiXe() + ")") : "";
-                    cboKhachHang.addItem(ptn.getHoTen() + " — Xe " + ptn.getBienSo() + hangDongXe);
+                } catch (SQLException ignored) {}
+            }
+
+            // Chỉ nạp các xe đã thực sự hoàn thành sửa chữa (HOAN_THANH)
+            boolean hopLe = "HOAN_THANH".equalsIgnoreCase(ttPSC) || "DA_HOAN_THANH".equalsIgnoreCase(ttPSC) || "CHO_THANH_TOAN".equalsIgnoreCase(ttPSC);
+            if (!hopLe) {
+                String td = ptn.getTienDo() != null ? ptn.getTienDo().trim() : "";
+                hopLe = (td.equalsIgnoreCase("HOAN_THANH") || td.equalsIgnoreCase("DA_HOAN_THANH") || td.equalsIgnoreCase("Hoàn thành"))
+                        && !td.toLowerCase().contains("chờ") && !td.toLowerCase().contains("sửa");
+            }
+            if (!hopLe) continue;
+
+            // Kiểm tra: xe phải được xuất đủ phụ tùng từ kho
+            if (maPSC != null) {
+                try {
+                    if (!pxkDAO.daXuatKhoChoPSC(maPSC)) {
+                        continue;
+                    }
+                } catch (SQLException ex) {
+                    continue;
                 }
             }
+
+            boolean daLap = false;
+            String maHDLegacy = (maPSC != null && maPSC.length() > 2 && maPSC.toUpperCase().startsWith("SC"))
+                    ? ("HD" + maPSC.substring(2))
+                    : (soPhieu.length() > 2 && soPhieu.toUpperCase().startsWith("TN") ? ("HD" + soPhieu.substring(2)) : null);
+            for (HoaDon hd : kho.getHoaDons()) {
+                if (hd.getTrangThai() != null && (hd.getTrangThai().contains("hủy") || "DA_HUY".equalsIgnoreCase(hd.getTrangThai()))) {
+                    continue;
+                }
+                if (soPhieu.equalsIgnoreCase(hd.getSoPhieuSC()) || (maPSC != null && maPSC.equalsIgnoreCase(hd.getSoPhieuSC()))) {
+                    daLap = true;
+                    break;
+                }
+                // Loại các hóa đơn lịch sử cũ (soPhieuSC chưa điền) khớp mã HD tương ứng và cùng khách hàng
+                if (maHDLegacy != null && maHDLegacy.equalsIgnoreCase(hd.getMaHD())
+                        && ptn.getMaKH() != null && ptn.getMaKH().equalsIgnoreCase(hd.getMaKH())) {
+                    daLap = true;
+                    break;
+                }
+            }
+            if (daLap) continue;
+
+            // Chỉ nạp các phiếu thực sự có hạng mục chi phí (công việc hoặc phụ tùng)
+            List<ChiTietDichVu> dsChiTiet = kho.layChiTietTheoPhieu(soPhieu);
+            if (dsChiTiet.isEmpty()) continue;
+
+            dsPhieuDangChon.add(ptn);
+            String hangDongXe = (ptn.getHangXe() != null && !ptn.getHangXe().isBlank()) ? (" (" + ptn.getHangXe() + " " + ptn.getLoaiXe() + ")") : "";
+            cboKhachHang.addItem(ptn.getHoTen() + " — Xe " + ptn.getBienSo() + hangDongXe);
         }
 
         capNhatThanhXeChoTT();
@@ -1518,6 +1573,8 @@ public class ThanhToanHoaDon_UI extends JPanel {
             phieuCanThanhToan = null;
         } else if (cboKhachHang.getSelectedIndex() <= 0 && cboKhachHang.getItemCount() > 1) {
             chonXeTheoIndex(0);
+        } else {
+            chonKhachHang();
         }
 
         // Khởi tạo Bán lẻ Shop
@@ -1643,14 +1700,21 @@ public class ThanhToanHoaDon_UI extends JPanel {
     private void dongBoQR(long tong) {
         lblQrSoTien.setText(tong > 0 ? String.format("%,d VNĐ", tong) : "0 VNĐ");
         String ma = (cheDoHienTai == CHE_DO_SUA_CHUA ? txtMaHD.getText().trim() : txtMaHDBanLe.getText().trim());
+        String maHienThi = ma.isEmpty() ? "---" : ma;
         if (tong > 0 && !ma.isEmpty()) {
-            lblQrNoiDung.setText("TT " + ma);
+            lblQrNoiDung.setText("TT " + maHienThi);
             lblHuongDanQr1.setText("<html><b>Mã QR động:</b> Tự động cập nhật đúng chính xác số tiền cần thanh toán <b>" + String.format("%,d VNĐ", tong) + "</b> và cú pháp hóa đơn.</html>");
         } else {
-            lblQrNoiDung.setText("TT HD015");
+            lblQrNoiDung.setText("TT " + maHienThi);
             lblHuongDanQr1.setText("<html><b>Mã QR động:</b> Tự động cập nhật đúng chính xác số tiền cần thanh toán <b>0 VNĐ</b> và cú pháp hóa đơn.</html>");
         }
-        lblQrThuHuong.setText("TT HD003");
+        String thuHuong = (cauHinh.getTenGara() != null && !cauHinh.getTenGara().isBlank())
+                ? cauHinh.getTenGara()
+                : "Gara Ô tô The T4";
+        if (cauHinh.getStkNganHang() != null && !cauHinh.getStkNganHang().isBlank()) {
+            thuHuong = thuHuong + " (" + cauHinh.getStkNganHang() + ")";
+        }
+        lblQrThuHuong.setText(thuHuong);
         if (qrCanvas != null) qrCanvas.repaint();
     }
 
@@ -1708,79 +1772,91 @@ public class ThanhToanHoaDon_UI extends JPanel {
         });
     }
 
+    private boolean dangThanhToan = false;
+
     private void thucHienThanhToanSuaChua() {
         if (!BaoVeQuyen.yeuCau(this, Entity.QuyenTruyCap.Quyen.THANH_TOAN)) return;
-        int idx = cboKhachHang.getSelectedIndex();
-        if (idx <= 0 || idx > dsPhieuDangChon.size()) {
-            UiHelper.loi(this, "Vui lòng chọn xe / khách hàng cần thanh toán!", cboKhachHang);
-            return;
-        }
-
-        long tong = tinhTongTien();
-        if (tong <= 0) {
-            UiHelper.loi(this, "Tổng thanh toán phải lớn hơn 0 đồng!", txtTienDichVu);
-            return;
-        }
-
-        PhieuTiepNhan ptn = dsPhieuDangChon.get(idx - 1);
-        String nguoiThu = nvHienTai != null ? nvHienTai.getHoTen() : "Thu ngân";
-
-        HoaDon hd = new HoaDon(
-                txtMaHD.getText().trim(),
-                ptn.getSoPhieu(),
-                ptn.getMaKH(),
-                ptn.getHoTen(),
-                ptn.getSdt(),
-                ptn.getBienSo(),
-                txtNgay.getText().trim(),
-                Long.parseLong(txtTienDichVu.getText().trim().replace(",", "").replace(".", "")),
-                Long.parseLong(txtTienPhuTung.getText().trim().replace(",", "").replace(".", "")),
-                Double.parseDouble(txtGiamGia.getText().trim()),
-                tong,
-                phuongThucChon,
-                nguoiThu,
-                txtGhiChu.getText().trim(),
-                HoaDon.DA_THANH_TOAN
-        );
-
-        java.util.List<ChiTietDichVu> dsItems = new java.util.ArrayList<>();
-        for (int i = 0; i < modelChiTiet.getRowCount(); i++) {
-            String loai = String.valueOf(modelChiTiet.getValueAt(i, 0));
-            String ten = String.valueOf(modelChiTiet.getValueAt(i, 1));
-            String dvt = String.valueOf(modelChiTiet.getValueAt(i, 2));
-            int sl = 1;
-            long gia = 0;
-            try {
-                sl = Integer.parseInt(String.valueOf(modelChiTiet.getValueAt(i, 3)));
-                gia = Long.parseLong(String.valueOf(modelChiTiet.getValueAt(i, 4)).replaceAll("[^0-9]", ""));
-            } catch (Exception ignored) {}
-            String maPT = "";
-            if (loai.toLowerCase().contains("phụ tùng")) {
-                PhuTung ptFound = kho.timPhuTungPhuHop("", ten);
-                if (ptFound != null) maPT = ptFound.getMaPT();
+        if (dangThanhToan) return;
+        dangThanhToan = true;
+        try {
+            int idx = cboKhachHang.getSelectedIndex();
+            if (idx <= 0 || idx > dsPhieuDangChon.size()) {
+                UiHelper.loi(this, "Vui lòng chọn xe / khách hàng cần thanh toán!", cboKhachHang);
+                return;
             }
-            dsItems.add(new ChiTietDichVu(loai, maPT, ten, dvt, sl, gia));
-        }
 
-        boolean ok = hoaDonDAO.themHoaDon(hd, nvHienTai != null ? nvHienTai.getMaNV() : "NV05", dsItems);
-        if (!ok) {
-            JOptionPane.showMessageDialog(this, "Không lưu được hóa đơn. Kiểm tra kết nối SQL Server.", "Lỗi lưu CSDL", JOptionPane.ERROR_MESSAGE);
-            return;
-        }
-        kho.dongBoTuSQLServer();
+            long tong = tinhTongTien();
+            if (tong <= 0) {
+                UiHelper.loi(this, "Tổng thanh toán phải lớn hơn 0 đồng!", txtTienDichVu);
+                return;
+            }
 
-        int luaChonBH = JOptionPane.showConfirmDialog(this,
-                "Thanh toán hóa đơn [" + hd.getMaHD() + "] thành công!\n"
-                        + "Khách hàng: " + hd.getTenKH() + " (" + hd.getBienSo() + ")\n"
-                        + "Số tiền: " + UiHelper.tien(tong) + " đ (" + phuongThucChon + ")\n"
-                        + "Phiếu sửa chữa " + ptn.getSoPhieu() + " đã hoàn tất.\n\n"
-                        + "Bạn có muốn lập phiếu bảo hành cho xe này ngay không?",
-                "Thanh toán thành công", JOptionPane.YES_NO_OPTION, JOptionPane.INFORMATION_MESSAGE);
+            PhieuTiepNhan ptn = dsPhieuDangChon.get(idx - 1);
+            String nguoiThu = nvHienTai != null ? nvHienTai.getHoTen() : "Thu ngân";
 
-        lamMoiFormSuaChua();
+            HoaDon hd = new HoaDon(
+                    txtMaHD.getText().trim(),
+                    ptn.getSoPhieu(),
+                    ptn.getMaKH(),
+                    ptn.getHoTen(),
+                    ptn.getSdt(),
+                    ptn.getBienSo(),
+                    txtNgay.getText().trim(),
+                    Long.parseLong(txtTienDichVu.getText().trim().replace(",", "").replace(".", "")),
+                    Long.parseLong(txtTienPhuTung.getText().trim().replace(",", "").replace(".", "")),
+                    Double.parseDouble(txtGiamGia.getText().trim()),
+                    tong,
+                    phuongThucChon,
+                    nguoiThu,
+                    txtGhiChu.getText().trim(),
+                    HoaDon.DA_THANH_TOAN
+            );
 
-        if (luaChonBH == JOptionPane.YES_OPTION && Main_UI.getInstance() != null) {
-            Main_UI.getInstance().chuyenTrang("Lập phiếu bảo hành");
+            java.util.List<ChiTietDichVu> dsItems = new java.util.ArrayList<>();
+            for (int i = 0; i < modelChiTiet.getRowCount(); i++) {
+                String loai = String.valueOf(modelChiTiet.getValueAt(i, 0));
+                String ten = String.valueOf(modelChiTiet.getValueAt(i, 1));
+                String dvt = String.valueOf(modelChiTiet.getValueAt(i, 2));
+                int sl = 1;
+                long gia = 0;
+                try {
+                    sl = Integer.parseInt(String.valueOf(modelChiTiet.getValueAt(i, 3)));
+                    gia = Long.parseLong(String.valueOf(modelChiTiet.getValueAt(i, 4)).replaceAll("[^0-9]", ""));
+                } catch (Exception ignored) {}
+                String maPT = "";
+                if (i < dsChiTietHienTai.size() && dsChiTietHienTai.get(i).getMaPT() != null) {
+                    maPT = dsChiTietHienTai.get(i).getMaPT();
+                } else if (loai.toLowerCase().contains("phụ tùng")) {
+                    PhuTung ptFound = kho.timPhuTungPhuHop("", ten);
+                    if (ptFound != null) maPT = ptFound.getMaPT();
+                }
+                dsItems.add(new ChiTietDichVu(loai, maPT, ten, dvt, sl, gia));
+            }
+
+            boolean ok = hoaDonDAO.themHoaDon(hd, nvHienTai != null ? nvHienTai.getMaNV() : "NV05", dsItems);
+            if (!ok) {
+                String loi = DAO.ThanhToan_DAO.getLoiGanNhat();
+                String msg = (loi != null && !loi.isBlank()) ? loi : "Không lưu được hóa đơn. Kiểm tra kết nối SQL Server.";
+                JOptionPane.showMessageDialog(this, msg, "Không thể thanh toán", JOptionPane.WARNING_MESSAGE);
+                return;
+            }
+            kho.dongBoTuSQLServer();
+
+            int luaChonBH = JOptionPane.showConfirmDialog(this,
+                    "Thanh toán hóa đơn [" + hd.getMaHD() + "] thành công!\n"
+                            + "Khách hàng: " + hd.getTenKH() + " (" + hd.getBienSo() + ")\n"
+                            + "Số tiền: " + UiHelper.tien(tong) + " đ (" + phuongThucChon + ")\n"
+                            + "Phiếu sửa chữa " + ptn.getSoPhieu() + " đã hoàn tất.\n\n"
+                            + "Bạn có muốn lập phiếu bảo hành cho xe này ngay không?",
+                    "Thanh toán thành công", JOptionPane.YES_NO_OPTION, JOptionPane.INFORMATION_MESSAGE);
+
+            lamMoiFormSuaChua();
+
+            if (luaChonBH == JOptionPane.YES_OPTION && Main_UI.getInstance() != null) {
+                Main_UI.getInstance().chuyenTrang("Lập phiếu bảo hành");
+            }
+        } finally {
+            dangThanhToan = false;
         }
     }
 

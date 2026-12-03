@@ -111,59 +111,44 @@ public class NhanVien {
     }
 
     public String getSoDT() {
-        if (soDT == null || soDT.trim().isEmpty()) {
-            return "09" + String.format("%08d", Math.abs((maNV != null ? maNV.hashCode() : 12345678) % 100000000));
-        }
-        return soDT;
+        return soDT != null ? soDT : "";
     }
     public void setSoDT(String soDT) { this.soDT = soDT; }
 
     public String getEmail() {
-        if (email == null || email.trim().isEmpty()) {
-            String uname = taiKhoan != null && !taiKhoan.isEmpty() ? taiKhoan.toLowerCase() : (maNV != null ? maNV.toLowerCase() : "nv");
-            return uname + "@garaauto.vn";
-        }
-        return email;
+        return email != null ? email : "";
     }
     public void setEmail(String email) { this.email = email; }
 
+    public String getSoDTHienThi() {
+        return (soDT != null && !soDT.trim().isEmpty()) ? soDT.trim() : "Chưa cập nhật";
+    }
+
+    public String getEmailHienThi() {
+        return (email != null && !email.trim().isEmpty()) ? email.trim() : "Chưa cập nhật";
+    }
+
     public String getBacNghe() {
-        if (bacNghe == null || bacNghe.trim().isEmpty()) {
-            if (vaiTro == null) return "Thợ bậc 3/7";
-            String vt = vaiTro.toLowerCase();
-            if (vt.contains("quản lý") || vt.contains("admin")) return "Kỹ sư Ô tô ĐHBK";
-            if (vt.contains("tiếp tân") || vt.contains("cố vấn")) return "Cử nhân Quản trị";
-            if (vt.contains("thu ngân") || vt.contains("kế toán")) return "Cử nhân Kế toán";
-            if (vt.contains("kho")) return "Trung cấp Vật tư";
-            if (vt.contains("học việc") || vt.contains("thử việc")) return "Trung cấp Nghề";
-            if (vt.contains("trưởng tổ") || vt.contains("ktv trưởng")) return "Thợ bậc 5/7";
-            return "Thợ bậc 4/7";
-        }
-        return bacNghe;
+        return bacNghe != null ? bacNghe.trim() : "";
+    }
+    public String getBacNgheHienThi() {
+        return (bacNghe != null && !bacNghe.trim().isEmpty()) ? bacNghe.trim() : "Chưa cập nhật";
     }
     public void setBacNghe(String bacNghe) { this.bacNghe = QuyenTruyCap.giaiMaMojibake(bacNghe); }
 
     public String getBoPhan() {
-        if (boPhan == null || boPhan.trim().isEmpty()) {
-            if (vaiTro == null) return "Xưởng Sửa Chữa";
-            String vt = vaiTro.toLowerCase();
-            if (vt.contains("quản lý") || vt.contains("admin")) return "Ban Điều Hành Gara";
-            if (vt.contains("tiếp tân") || vt.contains("cố vấn")) return "Ban Cố Vấn Dịch Vụ";
-            if (vt.contains("thu ngân") || vt.contains("kế toán")) return "Phòng Tài Chính - Kế Toán";
-            if (vt.contains("kho")) return "Kho Vật Tư & Phụ Tùng";
-            if (vt.contains("học việc") || vt.contains("thử việc")) return "Tổ Học Việc Kỹ Thuật";
-            if (vt.contains("điện") || vt.contains("lạnh")) return "Tổ Điện - Điện Tử";
-            return "Xưởng Sửa Chữa Lớn";
-        }
-        return boPhan;
+        return boPhan != null ? boPhan.trim() : "";
+    }
+    public String getBoPhanHienThi() {
+        return (boPhan != null && !boPhan.trim().isEmpty()) ? boPhan.trim() : "Chưa cập nhật";
     }
     public void setBoPhan(String boPhan) { this.boPhan = QuyenTruyCap.giaiMaMojibake(boPhan); }
 
     public String getNgayVaoLam() {
-        if (ngayVaoLam == null || ngayVaoLam.trim().isEmpty()) {
-            return "15/06/2021";
-        }
-        return ngayVaoLam;
+        return ngayVaoLam != null ? ngayVaoLam.trim() : "";
+    }
+    public String getNgayVaoLamHienThi() {
+        return (ngayVaoLam != null && !ngayVaoLam.trim().isEmpty()) ? ngayVaoLam.trim() : "Chưa cập nhật";
     }
     public void setNgayVaoLam(String ngayVaoLam) { this.ngayVaoLam = ngayVaoLam; }
 
@@ -197,7 +182,7 @@ public class NhanVien {
 
     /** Khởi tạo quyền mặc định theo vai trò (gọi 1 lần khi cần). */
     public void khoiTaoQuyenMacDinh() {
-        QuyenTruyCap.VaiTro vt = QuyenTruyCap.vaiTro(vaiTro);
+        QuyenTruyCap.VaiTro vt = QuyenTruyCap.vaiTro(this);
         switch (vt) {
             case QUAN_LY ->
                 cacQuyen = new String[]{"KH","PT","BH","SC","TD","PHUTUNG","NHAPKHO","XUATKHO","TONKHO","NV","PQ","HD","BCDT"};

@@ -27,8 +27,9 @@ public class HoaDon_DAO {
         Connection con = ConnectDB.getInstance().getConnection();
         if (con == null) return fallbackCache();
 
-        String sql = "SELECT hd.maHD, hd.maKH, kh.hoTen, kh.soDT, " +
-                     "CASE WHEN hd.tienDichVu = 0 THEN N'Bán lẻ (Shop)' ELSE ISNULL(pt.bienSoXe, N'—') END AS bienSoXe, " +
+        String sql = "SELECT hd.maHD, hd.soPhieuSC, hd.maKH, kh.hoTen, kh.soDT, " +
+                     "CASE WHEN hd.soPhieuSC IS NULL AND hd.tienDichVu = 0 THEN N'Bán lẻ (Shop)' " +
+                     "     ELSE ISNULL(pt.bienSoXe, ISNULL(ptDirect.bienSoXe, N'—')) END AS bienSoXe, " +
                      "hd.ngayLap, " +
                      "hd.hinhThucThanhToan, nv.hoTen AS tenNV, " +
                      "hd.tienDichVu, hd.tienPhuTung, hd.giamGia, hd.tongTien, " +
@@ -37,7 +38,9 @@ public class HoaDon_DAO {
                      "FROM HoaDon hd " +
                      "JOIN KhachHang kh ON hd.maKH = kh.maKH " +
                      "LEFT JOIN NhanVien nv ON hd.maNV = nv.maNV " +
-                     "LEFT JOIN (SELECT maKH, MIN(bienSoXe) AS bienSoXe FROM PhuongTien GROUP BY maKH) pt ON pt.maKH = hd.maKH " +
+                     "LEFT JOIN PhieuSuaChua psc ON hd.soPhieuSC = psc.maPSC " +
+                     "LEFT JOIN PhuongTien pt ON psc.soVIN = pt.soVIN " +
+                     "LEFT JOIN (SELECT maKH, MIN(bienSoXe) AS bienSoXe FROM PhuongTien GROUP BY maKH) ptDirect ON ptDirect.maKH = hd.maKH " +
                      "ORDER BY hd.maHD DESC";
 
         try (PreparedStatement stmt = con.prepareStatement(sql);
@@ -62,7 +65,9 @@ public class HoaDon_DAO {
                 long tong = (long) rs.getDouble("tongTien");
                 String ghiChu = rs.getString("ghiChu");
                 String tt = rs.getString("trangThai");
-                String soPhieuSC = tienDV == 0 ? "Bán lẻ" : (maKH != null ? maKH : "TN001");
+                String rawPSC = rs.getString("soPhieuSC");
+                String soPhieuSC = (rawPSC != null && !rawPSC.isBlank()) ? rawPSC.trim()
+                        : (tienDV == 0 ? "Bán lẻ" : "—");
 
                 String ptTT = "TIEN_MAT".equalsIgnoreCase(httt) ? "Tiền mặt" :
                               ("CHUYEN_KHOAN".equalsIgnoreCase(httt) ? "Chuyển khoản QR" : "Quẹt thẻ POS");
@@ -71,9 +76,16 @@ public class HoaDon_DAO {
                 PhuongTien pt = (bienSo != null && !bienSo.isEmpty() && !bienSo.equals("—"))
                         ? new PhuongTien(bienSo, "", "", "VIN_" + bienSo.replaceAll("[^A-Za-z0-9]", ""), "", "", "2022", "0", kh, ngay)
                         : null;
-                PhieuSuaChua psc = new PhieuSuaChua(soPhieuSC != null ? soPhieuSC : "TN001");
-                psc.setKhachHang(kh);
-                psc.setPhuongTien(pt);
+                PhieuSuaChua psc = null;
+                if (rawPSC != null && !rawPSC.isBlank()) {
+                    psc = new PhieuSuaChua(rawPSC.trim());
+                    psc.setKhachHang(kh);
+                    psc.setPhuongTien(pt);
+                } else if (!"Bán lẻ".equals(soPhieuSC)) {
+                    psc = new PhieuSuaChua(soPhieuSC);
+                    psc.setKhachHang(kh);
+                    psc.setPhuongTien(pt);
+                }
                 NhanVien nv = new NhanVien();
                 nv.setHoTen(tenNV != null ? tenNV : "Thu ngân");
 
@@ -204,8 +216,9 @@ public class HoaDon_DAO {
         String q = (tuKhoa != null) ? tuKhoa.trim().toLowerCase() : "";
 
         StringBuilder sql = new StringBuilder();
-        sql.append("SELECT hd.maHD, hd.maKH, kh.hoTen, kh.soDT, ")
-           .append("CASE WHEN hd.tienDichVu = 0 THEN N'Bán lẻ (Shop)' ELSE ISNULL(pt.bienSoXe, N'—') END AS bienSoXe, ")
+        sql.append("SELECT hd.maHD, hd.soPhieuSC, hd.maKH, kh.hoTen, kh.soDT, ")
+           .append("CASE WHEN hd.soPhieuSC IS NULL AND hd.tienDichVu = 0 THEN N'Bán lẻ (Shop)' ")
+           .append("     ELSE ISNULL(pt.bienSoXe, ISNULL(ptDirect.bienSoXe, N'—')) END AS bienSoXe, ")
            .append("hd.ngayLap, ")
            .append("hd.hinhThucThanhToan, nv.hoTen AS tenNV, ")
            .append("hd.tienDichVu, hd.tienPhuTung, hd.giamGia, hd.tongTien, ")
@@ -214,7 +227,9 @@ public class HoaDon_DAO {
            .append("FROM HoaDon hd " +
                    "JOIN KhachHang kh ON hd.maKH = kh.maKH " +
                    "LEFT JOIN NhanVien nv ON hd.maNV = nv.maNV " +
-                   "LEFT JOIN (SELECT maKH, MIN(bienSoXe) AS bienSoXe FROM PhuongTien GROUP BY maKH) pt ON pt.maKH = hd.maKH " +
+                   "LEFT JOIN PhieuSuaChua psc ON hd.soPhieuSC = psc.maPSC " +
+                   "LEFT JOIN PhuongTien pt ON psc.soVIN = pt.soVIN " +
+                   "LEFT JOIN (SELECT maKH, MIN(bienSoXe) AS bienSoXe FROM PhuongTien GROUP BY maKH) ptDirect ON ptDirect.maKH = hd.maKH " +
                    "WHERE 1=1 ");
 
         // Lọc trạng thái (hỗ trợ cả DA_HUY/DA_THANH_TOAN và tiếng Việt có dấu)
@@ -244,9 +259,9 @@ public class HoaDon_DAO {
         // Lọc loại hóa đơn (Sửa chữa vs Bán lẻ Shop)
         if (!isTatCa(locLoaiHD)) {
             if (locLoaiHD.toLowerCase().contains("bán lẻ") || locLoaiHD.toLowerCase().contains("ban le") || locLoaiHD.toLowerCase().contains("shop")) {
-                sql.append("AND hd.tienDichVu = 0 ");
+                sql.append("AND hd.soPhieuSC IS NULL AND hd.tienDichVu = 0 ");
             } else if (locLoaiHD.toLowerCase().contains("sửa chữa") || locLoaiHD.toLowerCase().contains("sua chua")) {
-                sql.append("AND hd.tienDichVu > 0 ");
+                sql.append("AND (hd.soPhieuSC IS NOT NULL OR hd.tienDichVu > 0) ");
             }
         }
 
@@ -254,17 +269,17 @@ public class HoaDon_DAO {
         if (!q.isEmpty()) {
             switch (tieuChi) {
                 case 1 -> sql.append("AND LOWER(hd.maHD) LIKE ? ");
-                case 2 -> sql.append("AND LOWER(hd.maKH) LIKE ? ");
-                case 3 -> sql.append("AND LOWER(CASE WHEN hd.tienDichVu = 0 THEN N'Bán lẻ (Shop)' ELSE ISNULL(pt.bienSoXe, N'—') END) LIKE ? ");
+                case 2 -> sql.append("AND (LOWER(hd.maKH) LIKE ? OR LOWER(ISNULL(hd.soPhieuSC, '')) LIKE ?) ");
+                case 3 -> sql.append("AND LOWER(CASE WHEN hd.soPhieuSC IS NULL AND hd.tienDichVu = 0 THEN N'Bán lẻ (Shop)' ELSE ISNULL(pt.bienSoXe, ISNULL(ptDirect.bienSoXe, N'—')) END) LIKE ? ");
                 case 4 -> sql.append("AND (LOWER(kh.hoTen) LIKE ? OR LOWER(kh.soDT) LIKE ? OR LOWER(hd.maKH) LIKE ?) ");
                 case 5 -> sql.append("AND LOWER(nv.hoTen) LIKE ? ");
                 default -> {
                     sql.append("AND (LOWER(hd.maHD) LIKE ? ")
                        .append("OR LOWER(hd.maKH) LIKE ? ")
-                       .append("OR LOWER(CASE WHEN hd.tienDichVu = 0 THEN N'Bán lẻ (Shop)' ELSE ISNULL(pt.bienSoXe, N'—') END) LIKE ? ")
+                       .append("OR LOWER(ISNULL(hd.soPhieuSC, '')) LIKE ? ")
+                       .append("OR LOWER(CASE WHEN hd.soPhieuSC IS NULL AND hd.tienDichVu = 0 THEN N'Bán lẻ (Shop)' ELSE ISNULL(pt.bienSoXe, ISNULL(ptDirect.bienSoXe, N'—')) END) LIKE ? ")
                        .append("OR LOWER(kh.hoTen) LIKE ? ")
                        .append("OR LOWER(kh.soDT) LIKE ? ")
-                       .append("OR LOWER(hd.maKH) LIKE ? ")
                        .append("OR LOWER(nv.hoTen) LIKE ?) ");
                 }
             }
@@ -278,7 +293,11 @@ public class HoaDon_DAO {
             if (!q.isEmpty()) {
                 String pat = "%" + q + "%";
                 switch (tieuChi) {
-                    case 1, 2, 3, 5 -> stmt.setString(pIdx++, pat);
+                    case 1, 3, 5 -> stmt.setString(pIdx++, pat);
+                    case 2 -> {
+                        stmt.setString(pIdx++, pat);
+                        stmt.setString(pIdx++, pat);
+                    }
                     case 4 -> {
                         stmt.setString(pIdx++, pat);
                         stmt.setString(pIdx++, pat);
@@ -299,12 +318,13 @@ public class HoaDon_DAO {
                     if (daXem.contains(maHD)) continue;
                     daXem.add(maHD);
 
+                    String rawPSC = rs.getString("soPhieuSC");
                     String maKH = rs.getString("maKH");
                     String tenKH = rs.getString("hoTen");
                     String sdt = rs.getString("soDT");
                     String bienSo = rs.getString("bienSoXe");
                     Date dLap = rs.getDate("ngayLap");
-                LocalDate ngay = dLap != null ? dLap.toLocalDate() : null;
+                    LocalDate ngay = dLap != null ? dLap.toLocalDate() : null;
                     String httt = rs.getString("hinhThucThanhToan");
                     String tenNV = rs.getString("tenNV");
                     long tienDV = (long) rs.getDouble("tienDichVu");
@@ -313,12 +333,13 @@ public class HoaDon_DAO {
                     long tong = (long) rs.getDouble("tongTien");
                     String ghiChu = rs.getString("ghiChu");
                     String tt = rs.getString("trangThai");
-                    String soPhieuSC = tienDV == 0 ? "Bán lẻ" : (maKH != null ? maKH : "TN001");
+                    String soPhieuSC = (rawPSC != null && !rawPSC.isBlank()) ? rawPSC.trim()
+                            : (tienDV == 0 ? "Bán lẻ" : "—");
 
                     String ptTT = "TIEN_MAT".equalsIgnoreCase(httt) ? "Tiền mặt" :
                                   ("CHUYEN_KHOAN".equalsIgnoreCase(httt) ? "Chuyển khoản QR" : "Quẹt thẻ POS");
 
-                    list.add(new HoaDon(maHD, soPhieuSC != null ? soPhieuSC : "TN001", maKH, tenKH, sdt, bienSo, ngay,
+                    list.add(new HoaDon(maHD, soPhieuSC, maKH, tenKH, sdt, bienSo, ngay,
                             tienDV, tienPT, giamGia, tong, ptTT, tenNV != null ? tenNV : "Thu ngân", ghiChu, tt));
                 }
             }

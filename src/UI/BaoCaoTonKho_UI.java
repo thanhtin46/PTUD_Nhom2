@@ -183,8 +183,9 @@ public class BaoCaoTonKho_UI extends JPanel {
                         lbl.setHorizontalAlignment(SwingConstants.LEFT);
                     }
                 }
-                if (!s && rowsCanhBao.contains(r)) {
-                    String cb = String.valueOf(model.getValueAt(r, 6));
+                int mr = t.convertRowIndexToModel(r);
+                if (!s && rowsCanhBao.contains(mr)) {
+                    String cb = String.valueOf(model.getValueAt(mr, 6));
                     if (cb.contains("HẾT")) c.setBackground(new Color(255, 235, 235));
                     else c.setBackground(new Color(255, 246, 228));
                     c.setForeground(new Color(120, 30, 30));
@@ -250,9 +251,7 @@ public class BaoCaoTonKho_UI extends JPanel {
             @Override public void changedUpdate(DocumentEvent e) { locDuLieu(); }
         };
         txtTimKiem.getDocument().addDocumentListener(docListener);
-        cboLocLoai.addActionListener(e -> locDuLieu());
-        cboLocCanhBao.addActionListener(e -> locDuLieu());
-        cboSapXep.addActionListener(e -> locDuLieu());
+        // Không gắn thêm ActionListener cho các combobox vì UiHelper.ganLocTimKiemChoComboBox đã gắn this::locDuLieu.
 
         // Phím tắt F5 làm mới
         setupPhimTat();
@@ -328,9 +327,9 @@ public class BaoCaoTonKho_UI extends JPanel {
 
     private void boLoc() {
         txtTimKiem.setText("");
-        cboLocLoai.setSelectedIndex(0);
-        cboLocCanhBao.setSelectedIndex(0);
-        cboSapXep.setSelectedIndex(0);
+        UiHelper.chonMucComboBox(cboLocLoai, "Tất cả phân loại");
+        UiHelper.chonMucComboBox(cboLocCanhBao, DS_CANH_BAO.get(0));
+        UiHelper.chonMucComboBox(cboSapXep, DS_SAP_XEP.get(0));
         locDuLieu();
     }
 
@@ -405,7 +404,8 @@ public class BaoCaoTonKho_UI extends JPanel {
 
         String loaiChon = cboLocLoai.getSelectedItem() != null ? cboLocLoai.getSelectedItem().toString() : "";
         String canhBaoChon = cboLocCanhBao.getSelectedItem() != null ? cboLocCanhBao.getSelectedItem().toString() : "";
-        int sapXepIdx = cboSapXep.getSelectedIndex();
+        String sapXepStr = cboSapXep.getSelectedItem() != null ? cboSapXep.getSelectedItem().toString() : "";
+        int sapXepIdx = Math.max(0, DS_SAP_XEP.indexOf(sapXepStr));
 
         model.setRowCount(0);
         rowsCanhBao.clear();
@@ -528,24 +528,24 @@ public class BaoCaoTonKho_UI extends JPanel {
     }
 
     /**
-     * So sánh theo số mã tự nhiên (ví dụ PT001 < PT002 < PT010 < PT101).
+     * So sánh theo tiền tố + số mã tự nhiên (ví dụ DV001 < PT001 < PT002 < PT010 < PT101).
      */
     public static int soSanhMa(String ma1, String ma2) {
-        if (ma1 == null) return ma2 == null ? 0 : -1;
-        if (ma2 == null) return 1;
-        try {
-            long num1 = Long.parseLong(ma1.replaceAll("[^0-9]", ""));
-            long num2 = Long.parseLong(ma2.replaceAll("[^0-9]", ""));
-            return Long.compare(num1, num2);
-        } catch (Exception e) {
-            return ma1.compareToIgnoreCase(ma2);
-        }
+        return UiHelper.soSanhTuNhien(ma1, ma2);
     }
 
     private void inBaoCao() {
-        JOptionPane.showMessageDialog(this,
-                "Chức năng in báo cáo tồn kho: Hệ thống đã kết nối máy in và sẵn sàng xuất tài liệu.",
-                "In báo cáo", JOptionPane.INFORMATION_MESSAGE);
+        if (model.getRowCount() == 0) {
+            JOptionPane.showMessageDialog(this, "Không có dữ liệu tồn kho để in!", "Thông báo", JOptionPane.WARNING_MESSAGE);
+            return;
+        }
+        try {
+            java.text.MessageFormat header = new java.text.MessageFormat("BÁO CÁO TỒN KHO PHỤ TÙNG GARA THE T4");
+            java.text.MessageFormat footer = new java.text.MessageFormat("Trang {0}");
+            bang.print(JTable.PrintMode.FIT_WIDTH, header, footer);
+        } catch (Exception ex) {
+            JOptionPane.showMessageDialog(this, "Không thể mở hộp thoại in: " + ex.getMessage(), "Lỗi in ấn", JOptionPane.ERROR_MESSAGE);
+        }
     }
 
     private JPanel theCanhBao(Icon icon, String ten, JLabel lblSo, String phuDe, Color mau) {

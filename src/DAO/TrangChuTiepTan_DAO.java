@@ -171,10 +171,15 @@ public class TrangChuTiepTan_DAO {
         if (con == null) {
             for (PhieuTiepNhan p : KhoDuLieu.get().getPhieuTiepNhans()) {
                 String td = p.getTienDo() == null ? "Chờ tiếp nhận" : p.getTienDo();
-                if (td.toLowerCase().contains("chờ")) map.put("Chờ tiếp nhận", map.get("Chờ tiếp nhận") + 1);
-                else if (td.toLowerCase().contains("sửa chữa") || td.toLowerCase().contains("xử lý")) map.put("Đang sửa chữa", map.get("Đang sửa chữa") + 1);
-                else if (td.toLowerCase().contains("hoàn thành") || td.toLowerCase().contains("xong")) map.put("Hoàn thành", map.get("Hoàn thành") + 1);
-                else map.put("Đã giao xe", map.get("Đã giao xe") + 1);
+                String low = td.toLowerCase();
+                if (low.contains("đã giao")) map.put("Đã giao xe", map.get("Đã giao xe") + 1);
+                else if (low.contains("hoàn thành") || low.contains("hoan_thanh") || low.contains("xong")) map.put("Hoàn thành", map.get("Hoàn thành") + 1);
+                else if (low.contains("đang sửa") || low.contains("dang_sua") || low.contains("sửa chữa") || low.contains("xử lý")) map.put("Đang sửa chữa", map.get("Đang sửa chữa") + 1);
+                else if (low.contains("phụ tùng") || low.contains("cho_sua") || low.contains("cho_ktv") || low.contains("chờ tiếp nhận") || low.contains("cho_tiep_nhan") || low.contains("da_tiep_nhan")) {
+                    map.put("Chờ tiếp nhận", map.get("Chờ tiếp nhận") + 1);
+                } else {
+                    map.put("Chờ tiếp nhận", map.get("Chờ tiếp nhận") + 1);
+                }
             }
             return map;
         }
