@@ -846,7 +846,18 @@ public class QuanLyNhanVien_UI extends JPanel {
         if (cboBoPhanForm.getItemCount() > 0) cboBoPhanForm.setSelectedIndex(0);
         if (cboBacNghe.getItemCount() > 0) cboBacNghe.setSelectedIndex(0);
         cboTrangThaiForm.setSelectedItem("Đang làm việc");
-        cboVaiTroTK.setSelectedItem("Nhân viên sửa chữa");
+
+        String cvMacDinh = (String) cboChucVu.getSelectedItem();
+        if (cvMacDinh != null) {
+            switch (Entity.QuyenTruyCap.vaiTro(cvMacDinh)) {
+                case SUA_CHUA -> { cboVaiTroTK.setSelectedItem("Nhân viên sửa chữa"); cboBoPhanForm.setSelectedItem("Xưởng Sửa Chữa Lớn"); }
+                case TIEP_TAN -> { cboVaiTroTK.setSelectedItem("Nhân viên tiếp tân"); cboBoPhanForm.setSelectedItem("Ban Cố Vấn Dịch Vụ"); }
+                case KHO -> { cboVaiTroTK.setSelectedItem("Nhân viên kho"); cboBoPhanForm.setSelectedItem("Kho Phụ Tùng & Vật Tư"); }
+                case THU_NGAN -> { cboVaiTroTK.setSelectedItem("Nhân viên thu ngân"); cboBoPhanForm.setSelectedItem("Phòng Tài Chính - Kế Toán"); }
+                case QUAN_LY -> { cboVaiTroTK.setSelectedItem("Quản lý"); cboBoPhanForm.setSelectedItem("Ban Điều Hành Gara"); }
+                default -> cboVaiTroTK.setSelectedItem("Nhân viên sửa chữa");
+            }
+        }
 
         btnThemNV.setEnabled(true);
         btnCapNhatNV.setEnabled(false);
@@ -895,8 +906,153 @@ public class QuanLyNhanVien_UI extends JPanel {
         dangNapForm = false;
     }
 
+    /**
+     * Kiểm tra ràng buộc dữ liệu đầu vào trên form nhân viên (dùng chung cho Thêm và Cập nhật).
+     */
+    private boolean kiemTraHopLeForm(boolean themMoi) {
+        String ma = txtMaNV.getText().trim();
+        String ten = txtHoTen.getText().trim();
+        String sdt = txtSoDT.getText().trim();
+        String email = txtEmail.getText().trim();
+        String chucVu = cboChucVu.getSelectedItem() != null ? cboChucVu.getSelectedItem().toString().trim() : "";
+        String ngayVao = txtNgayVaoLam.getText().trim();
+        String tk = txtTaiKhoan.getText().trim();
+        String mk = new String(txtMatKhau.getPassword());
+
+        // 1. Mã nhân viên
+        if (ma.isEmpty()) {
+            UiHelper.loi(this, "Vui lòng nhập Mã nhân viên!", txtMaNV);
+            return false;
+        }
+        if (!ma.matches("^[A-Za-z0-9_-]{2,20}$")) {
+            UiHelper.loi(this, "Mã nhân viên phải từ 2 đến 20 ký tự, chỉ gồm chữ, số, dấu '-' hoặc '_' (không có khoảng trắng)!", txtMaNV);
+            return false;
+        }
+        if (themMoi && kho.timNhanVienTheoMa(ma) != null) {
+            UiHelper.loi(this, "Mã nhân viên [" + ma + "] đã tồn tại trong hệ thống!", txtMaNV);
+            return false;
+        }
+
+        // 2. Họ và tên
+        if (ten.isEmpty()) {
+            UiHelper.loi(this, "Vui lòng nhập Họ và tên nhân viên!", txtHoTen);
+            return false;
+        }
+        if (ten.length() < 2 || ten.length() > 100) {
+            UiHelper.loi(this, "Họ và tên phải có độ dài từ 2 đến 100 ký tự!", txtHoTen);
+            return false;
+        }
+        if (!ten.matches("^[\\p{L} ]+$")) {
+            UiHelper.loi(this, "Họ và tên chỉ được chứa chữ cái và khoảng trắng (không chứa số hoặc ký tự đặc biệt)!", txtHoTen);
+            return false;
+        }
+
+        // 3. Số điện thoại (khớp ràng buộc SQL: UNIQUE + LEN >= 9, chuẩn SĐT Việt Nam 10 số bắt đầu bằng 0)
+        if (sdt.isEmpty()) {
+            UiHelper.loi(this, "Vui lòng nhập Số điện thoại nhân viên!", txtSoDT);
+            return false;
+        }
+        if (!sdt.matches("^0\\d{9}$")) {
+            UiHelper.loi(this, "Số điện thoại không hợp lệ! Phải gồm đúng 10 chữ số và bắt đầu bằng số 0 (VD: 0901234567).", txtSoDT);
+            return false;
+        }
+        for (NhanVien other : kho.getNhanViens()) {
+            if (other.getMaNV() != null && other.getMaNV().equalsIgnoreCase(ma)) continue;
+            if (other.getSoDT() != null && other.getSoDT().trim().equals(sdt)) {
+                UiHelper.loi(this, "Số điện thoại [" + sdt + "] đã được sử dụng bởi nhân viên [" + other.getMaNV() + " - " + other.getHoTen() + "]!", txtSoDT);
+                return false;
+            }
+        }
+
+        // 4. Email công vụ (không bắt buộc, nhưng nếu nhập phải đúng định dạng & không trùng)
+        if (!email.isEmpty()) {
+            if (email.length() > 100 || !email.matches("^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}$")) {
+                UiHelper.loi(this, "Email công vụ không đúng định dạng (VD: tennhanvien@garaauto.vn)!", txtEmail);
+                return false;
+            }
+            for (NhanVien other : kho.getNhanViens()) {
+                if (other.getMaNV() != null && other.getMaNV().equalsIgnoreCase(ma)) continue;
+                if (other.getEmail() != null && other.getEmail().trim().equalsIgnoreCase(email)) {
+                    UiHelper.loi(this, "Email [" + email + "] đã được sử dụng bởi nhân viên [" + other.getMaNV() + "]!", txtEmail);
+                    return false;
+                }
+            }
+        }
+
+        // 5. Chức vụ
+        if (chucVu.isEmpty()) {
+            UiHelper.loi(this, "Vui lòng chọn Chức vụ cho nhân viên!", cboChucVu);
+            return false;
+        }
+
+        // 6. Ngày vào làm (nếu có nhập phải đúng ngày hợp lệ dd/MM/yyyy hoặc yyyy-MM-dd và không vượt quá hôm nay)
+        if (!ngayVao.isEmpty()) {
+            LocalDate parsed = phanTichNgayHopLe(ngayVao);
+            if (parsed == null) {
+                UiHelper.loi(this, "Ngày vào làm không hợp lệ! Vui lòng nhập theo định dạng dd/MM/yyyy (VD: 04/12/2026).", txtNgayVaoLam);
+                return false;
+            }
+            if (parsed.isAfter(LocalDate.now())) {
+                UiHelper.loi(this, "Ngày vào làm không được lớn hơn ngày hiện tại!", txtNgayVaoLam);
+                return false;
+            }
+        }
+
+        // 7. Tên đăng nhập (khớp ràng buộc SQL: TaiKhoan.taiKhoan NOT NULL UNIQUE)
+        if (tk.isEmpty()) {
+            UiHelper.loi(this, "Vui lòng nhập Tên đăng nhập cho tài khoản nhân viên!", txtTaiKhoan);
+            return false;
+        }
+        if (!tk.matches("^[A-Za-z0-9._]{3,50}$")) {
+            UiHelper.loi(this, "Tên đăng nhập phải từ 3 đến 50 ký tự, chỉ gồm chữ không dấu, số, dấu '.' hoặc '_' (không có khoảng trắng)!", txtTaiKhoan);
+            return false;
+        }
+        for (NhanVien other : kho.getNhanViens()) {
+            if (other.getMaNV() != null && other.getMaNV().equalsIgnoreCase(ma)) continue;
+            if (other.getTaiKhoan() != null && other.getTaiKhoan().trim().equalsIgnoreCase(tk)) {
+                UiHelper.loi(this, "Tên đăng nhập [" + tk + "] đã tồn tại (thuộc nhân viên " + other.getMaNV() + ")!", txtTaiKhoan);
+                return false;
+            }
+        }
+
+        // 8. Mật khẩu
+        if (themMoi) {
+            if (mk.isEmpty()) {
+                UiHelper.loi(this, "Vui lòng nhập Mật khẩu ban đầu cho tài khoản!", txtMatKhau);
+                return false;
+            }
+            if (mk.length() < 3 || mk.length() > 50 || mk.contains(" ")) {
+                UiHelper.loi(this, "Mật khẩu phải từ 3 đến 50 ký tự và không chứa khoảng trắng!", txtMatKhau);
+                return false;
+            }
+        } else if (!mk.isEmpty() && (mk.length() < 3 || mk.length() > 50 || mk.contains(" "))) {
+            UiHelper.loi(this, "Mật khẩu mới phải từ 3 đến 50 ký tự và không chứa khoảng trắng!", txtMatKhau);
+            return false;
+        }
+
+        return true;
+    }
+
+    private LocalDate phanTichNgayHopLe(String s) {
+        if (s == null || s.isBlank()) return null;
+        String v = s.trim();
+        try {
+            if (v.matches("^\\d{2}/\\d{2}/\\d{4}$")) {
+                String[] p = v.split("/");
+                return LocalDate.of(Integer.parseInt(p[2]), Integer.parseInt(p[1]), Integer.parseInt(p[0]));
+            }
+            if (v.matches("^\\d{4}-\\d{2}-\\d{2}$")) {
+                return LocalDate.parse(v);
+            }
+        } catch (Exception ignored) {
+            return null;
+        }
+        return null;
+    }
+
     private void xuLyThemNhanVien() {
         if (!BaoVeQuyen.yeuCau(this, Entity.QuyenTruyCap.Quyen.NHAN_VIEN)) return;
+        if (!kiemTraHopLeForm(true)) return;
 
         String ma = txtMaNV.getText().trim();
         String ten = txtHoTen.getText().trim();
@@ -908,28 +1064,13 @@ public class QuanLyNhanVien_UI extends JPanel {
         String ngayVao = txtNgayVaoLam.getText().trim();
         String ttStr = (String) cboTrangThaiForm.getSelectedItem();
 
-        if (ma.isEmpty() || ten.isEmpty()) {
-            JOptionPane.showMessageDialog(this, "Vui lòng nhập Mã và Họ tên nhân viên!", "Lỗi nhập liệu", JOptionPane.WARNING_MESSAGE);
-            txtHoTen.requestFocus();
-            return;
-        }
-        if (kho.timNhanVienTheoMa(ma) != null) {
-            JOptionPane.showMessageDialog(this, "Mã nhân viên [" + ma + "] đã tồn tại!", "Trùng lặp", JOptionPane.WARNING_MESSAGE);
-            txtMaNV.requestFocus();
-            return;
-        }
-        if (sdt.isEmpty()) {
-            sdt = "09" + (int) (Math.random() * 89999999 + 10000000);
-        }
-
         String trangThai = NhanVien.DANG_LAM;
         if ("Thử việc".equals(ttStr)) trangThai = NhanVien.THU_VIEC;
         else if ("Nghỉ phép".equals(ttStr)) trangThai = NhanVien.NGHI_PHEP;
         else if ("Đã thôi việc".equals(ttStr)) trangThai = NhanVien.NGUNG;
 
-        String tk = !txtTaiKhoan.getText().trim().isEmpty() ? txtTaiKhoan.getText().trim() : ma;
+        String tk = txtTaiKhoan.getText().trim();
         String mk = new String(txtMatKhau.getPassword());
-        if (mk.isEmpty()) mk = "123";
         String vaiTro = (String) cboVaiTroTK.getSelectedItem();
         String vaiTroLuu = (chucVu != null && !chucVu.isBlank()) ? chucVu.trim() : vaiTro;
         if (Entity.QuyenTruyCap.vaiTro(vaiTroLuu) == Entity.QuyenTruyCap.VaiTro.KHONG_RO && vaiTro != null) {
@@ -957,14 +1098,9 @@ public class QuanLyNhanVien_UI extends JPanel {
             JOptionPane.showMessageDialog(this, "Vui lòng chọn một nhân viên trong bảng để cập nhật!", "Thông báo", JOptionPane.WARNING_MESSAGE);
             return;
         }
+        if (!kiemTraHopLeForm(false)) return;
 
         String ten = txtHoTen.getText().trim();
-        if (ten.isEmpty()) {
-            JOptionPane.showMessageDialog(this, "Họ tên không được để trống!", "Lỗi nhập liệu", JOptionPane.WARNING_MESSAGE);
-            txtHoTen.requestFocus();
-            return;
-        }
-
         NhanVien banSua = new NhanVien(nvDangChon);
         banSua.setHoTen(ten);
         banSua.setSoDT(txtSoDT.getText().trim());
