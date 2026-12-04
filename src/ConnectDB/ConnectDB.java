@@ -365,7 +365,7 @@ public class ConnectDB {
                                 "  maPBH VARCHAR(20) NOT NULL, maPT VARCHAR(20) NOT NULL, " +
                                 "  tenHangMuc NVARCHAR(255) NOT NULL, thoiHanBaoHanh INT NOT NULL DEFAULT 6 CHECK (thoiHanBaoHanh > 0), " +
                                 "  ngayHetHan DATE NOT NULL, dieuKienBaoHanh NVARCHAR(MAX) NULL, ghiChu NVARCHAR(MAX) NULL, " +
-                                "  lyDo NVARCHAR(255) NULL, huongXuLy NVARCHAR(255) NULL, " +
+                                "  loaiHangMuc NVARCHAR(50) NULL DEFAULT N'Phụ tùng / Linh kiện', " +
                                 "  CONSTRAINT PK_ChiTietPhieuBaoHanh PRIMARY KEY (maPBH, maPT), " +
                                 "  CONSTRAINT FK_CTPBH_PhieuBaoHanh FOREIGN KEY (maPBH) REFERENCES dbo.PhieuBaoHanh(maPBH) ON DELETE CASCADE, " +
                                 "  CONSTRAINT FK_CTPBH_PhuTung FOREIGN KEY (maPT) REFERENCES dbo.PhuTung(maPT));");

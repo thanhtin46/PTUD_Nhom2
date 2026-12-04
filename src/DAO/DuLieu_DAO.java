@@ -1012,13 +1012,11 @@ public class DuLieu_DAO {
             }
 
             // Thêm chi tiết bảo hành mẫu
-            String sqlCT = "INSERT INTO ChiTietPhieuBaoHanh (maPBH, maPT, tenHangMuc, thoiHanBaoHanh, ngayHetHan, dieuKienBaoHanh, ghiChu, lyDo, huongXuLy) VALUES (?, ?, ?, 12, DATEADD(year, 1, CAST(GETDATE() AS DATE)), N'Bảo hành chính hãng', N'Theo phiếu sửa chữa', ?, ?)";
+            String sqlCT = "INSERT INTO ChiTietPhieuBaoHanh (maPBH, maPT, tenHangMuc, thoiHanBaoHanh, ngayHetHan, dieuKienBaoHanh, ghiChu) VALUES (?, ?, ?, 12, DATEADD(year, 1, CAST(GETDATE() AS DATE)), N'Bảo hành chính hãng', N'Theo phiếu sửa chữa')";
             try (PreparedStatement stmt = con.prepareStatement(sqlCT)) {
                 stmt.setString(1, pbh.getSoPhieu());
                 stmt.setString(2, "PT001");
                 stmt.setString(3, pbh.getNoiDung() != null ? pbh.getNoiDung() : "Bảo hành linh kiện xe");
-                stmt.setString(4, pbh.getNoiDung() != null ? pbh.getNoiDung() : "Bảo hành linh kiện xe");
-                stmt.setString(5, "Kiểm tra và thay thế miễn phí");
                 stmt.executeUpdate();
             }
             return true;

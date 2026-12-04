@@ -51,7 +51,7 @@ CREATE TABLE NhanVien (
     email VARCHAR(100) NULL,
     bacNghe NVARCHAR(50) NULL,
     boPhan NVARCHAR(50) NULL,
-    ngayVaoLam VARCHAR(20) NULL,
+    ngayVaoLam DATE NULL,
     trangThai NVARCHAR(30) NOT NULL DEFAULT N'Đang làm việc',
     CONSTRAINT CK_NhanVien_SDT CHECK (LEN(soDT) >= 9),
     CONSTRAINT FK_NhanVien_ChucVu FOREIGN KEY (chucVu) REFERENCES ChucVu(tenChucVu) ON UPDATE CASCADE
@@ -192,16 +192,31 @@ CREATE TABLE ChiTietSuaChua (
 );
 GO
 
-/* 11. CHI TIET CONG VIEC SUA CHUA (Tiền công & kỹ thuật viên) */
-CREATE TABLE ChiTietCongViecSuaChua (
+/* 10B. DICH VU */
+CREATE TABLE DichVu (
+    maDV VARCHAR(20) NOT NULL PRIMARY KEY,
+    tenDV NVARCHAR(255) NOT NULL,
+    moTa NVARCHAR(255) NULL,
+    donGia DECIMAL(15,2) NOT NULL DEFAULT 0 CHECK (donGia >= 0),
+    soLanThucHien INT NOT NULL DEFAULT 1 CHECK (soLanThucHien >= 0)
+);
+GO
+
+/* 11. CHI TIET PHIEU SUA CHUA (Phụ tùng & Dịch vụ sửa chữa) */
+CREATE TABLE ChiTietPhieuSuaChua (
     maPSC VARCHAR(20) NOT NULL,
-    stt INT NOT NULL,
-    noiDungCongViec NVARCHAR(255) NOT NULL,
-    tenKTV NVARCHAR(100) NULL,
-    tienCong DECIMAL(15,2) NOT NULL DEFAULT 0,
-    CONSTRAINT PK_ChiTietCongViecSuaChua PRIMARY KEY (maPSC, stt),
-    CONSTRAINT CK_CTCV_TienCong CHECK (tienCong >= 0),
-    CONSTRAINT FK_CTCV_PSC FOREIGN KEY (maPSC) REFERENCES PhieuSuaChua(maPSC)
+    maPT VARCHAR(20) NULL,
+    noiDungSC NVARCHAR(255) NOT NULL,
+    tenPhuTung NVARCHAR(150) NULL,
+    soLuong INT NOT NULL DEFAULT 1 CHECK (soLuong >= 0),
+    donGiaPT DECIMAL(15,2) NOT NULL DEFAULT 0 CHECK (donGiaPT >= 0),
+    maDV VARCHAR(20) NULL,
+    tenDV NVARCHAR(255) NULL,
+    donGiaDV DECIMAL(15,2) NOT NULL DEFAULT 0 CHECK (donGiaDV >= 0),
+    trangThai NVARCHAR(50) NOT NULL DEFAULT N'CHO_THUC_HIEN',
+    CONSTRAINT FK_CTPSC_PhieuSuaChua FOREIGN KEY (maPSC) REFERENCES PhieuSuaChua(maPSC),
+    CONSTRAINT FK_CTPSC_PhuTung FOREIGN KEY (maPT) REFERENCES PhuTung(maPT),
+    CONSTRAINT FK_CTPSC_DichVu FOREIGN KEY (maDV) REFERENCES DichVu(maDV)
 );
 GO
 
@@ -238,19 +253,6 @@ CREATE TABLE ChiTietHoaDon (
 );
 GO
 
-/* 14. CHI TIET DICH VU HOA DON (Dịch vụ & Tiền công) */
-CREATE TABLE ChiTietDichVuHoaDon (
-    maHD VARCHAR(20) NOT NULL,
-    stt INT NOT NULL,
-    tenDichVu NVARCHAR(255) NOT NULL,
-    donViTinh NVARCHAR(50) NULL DEFAULT N'Lần',
-    soLuong INT NOT NULL CHECK (soLuong > 0),
-    donGia DECIMAL(15,2) NOT NULL CHECK (donGia >= 0),
-    CONSTRAINT PK_ChiTietDichVuHoaDon PRIMARY KEY (maHD, stt),
-    CONSTRAINT FK_CTDVHD_HoaDon FOREIGN KEY (maHD) REFERENCES HoaDon(maHD)
-);
-GO
-
 /* 15. PHIEU BAO HANH */
 CREATE TABLE PhieuBaoHanh (
     maPBH VARCHAR(20) NOT NULL PRIMARY KEY,
@@ -281,8 +283,6 @@ CREATE TABLE ChiTietPhieuBaoHanh (
     ngayHetHan DATE NOT NULL,
     dieuKienBaoHanh NVARCHAR(MAX) NULL,
     ghiChu NVARCHAR(MAX) NULL,
-    lyDo NVARCHAR(255) NULL,
-    huongXuLy NVARCHAR(255) NULL,
     CONSTRAINT PK_ChiTietPhieuBaoHanh PRIMARY KEY (maPBH, maPT),
     CONSTRAINT FK_CTPBH_PhieuBaoHanh FOREIGN KEY (maPBH) REFERENCES PhieuBaoHanh(maPBH) ON DELETE CASCADE,
     CONSTRAINT FK_CTPBH_PhuTung FOREIGN KEY (maPT) REFERENCES PhuTung(maPT)
@@ -481,10 +481,12 @@ INSERT INTO ChiTietSuaChua (maPSC, maPT, noiDungSC, tenPhuTung, soLuong, donGia,
 GO
 
 /* 11. Chi tiet cong viec sua chua (Tiền công) */
-INSERT INTO ChiTietCongViecSuaChua (maPSC, stt, noiDungCongViec, tenKTV, tienCong) VALUES
-('SC001', 1, N'Thay dầu động cơ & lọc nhớt', N'Trần Văn Sửa Chữa', 150000),
-('SC001', 2, N'Kiểm tra và vệ sinh hệ thống nạp khí', N'Trần Văn Sửa Chữa', 100000),
-('SC002', 1, N'Bảo dưỡng và thay bộ phanh 4 bánh', N'Trần Văn Sửa Chữa', 250000);
+IF NOT EXISTS (SELECT 1 FROM ChiTietPhieuSuaChua WHERE maPSC = 'SC001' AND noiDungSC = N'Thay dầu động cơ & lọc nhớt')
+    INSERT INTO ChiTietPhieuSuaChua (maPSC, maPT, noiDungSC, tenPhuTung, soLuong, donGiaPT, maDV, tenDV, donGiaDV, trangThai) VALUES ('SC001', NULL, N'Thay dầu động cơ & lọc nhớt', NULL, 1, 0, NULL, N'Thay dầu động cơ & lọc nhớt', 150000, N'DA_HOAN_THANH');
+IF NOT EXISTS (SELECT 1 FROM ChiTietPhieuSuaChua WHERE maPSC = 'SC001' AND noiDungSC = N'Kiểm tra và vệ sinh hệ thống nạp khí')
+    INSERT INTO ChiTietPhieuSuaChua (maPSC, maPT, noiDungSC, tenPhuTung, soLuong, donGiaPT, maDV, tenDV, donGiaDV, trangThai) VALUES ('SC001', NULL, N'Kiểm tra và vệ sinh hệ thống nạp khí', NULL, 1, 0, NULL, N'Kiểm tra và vệ sinh hệ thống nạp khí', 100000, N'DA_HOAN_THANH');
+IF NOT EXISTS (SELECT 1 FROM ChiTietPhieuSuaChua WHERE maPSC = 'SC002' AND noiDungSC = N'Bảo dưỡng và thay bộ phanh 4 bánh')
+    INSERT INTO ChiTietPhieuSuaChua (maPSC, maPT, noiDungSC, tenPhuTung, soLuong, donGiaPT, maDV, tenDV, donGiaDV, trangThai) VALUES ('SC002', NULL, N'Bảo dưỡng và thay bộ phanh 4 bánh', NULL, 1, 0, NULL, N'Bảo dưỡng và thay bộ phanh 4 bánh', 250000, N'DA_HOAN_THANH');
 GO
 
 /* 12. Hoa don */
@@ -501,10 +503,12 @@ INSERT INTO ChiTietHoaDon (maHD, maPT, tenPhuTung, donViTinh, soLuong, donGia) V
 GO
 
 /* 14. Chi tiet dich vu hoa don (Dịch vụ & Tiền công) */
-INSERT INTO ChiTietDichVuHoaDon (maHD, stt, tenDichVu, donViTinh, soLuong, donGia) VALUES
-('HD001', 1, N'Thay dầu động cơ & lọc nhớt', N'Lần', 1, 150000),
-('HD001', 2, N'Kiểm tra và vệ sinh hệ thống nạp khí', N'Lần', 1, 100000),
-('HD002', 1, N'Bảo dưỡng và thay bộ phanh 4 bánh', N'Lần', 1, 250000);
+IF NOT EXISTS (SELECT 1 FROM DichVu WHERE maDV = 'DV001')
+    INSERT INTO DichVu (maDV, tenDV, moTa, donGia, soLanThucHien) VALUES ('DV001', N'Thay dầu động cơ & lọc nhớt', N'Dịch vụ sửa chữa / bảo dưỡng', 150000, 1);
+IF NOT EXISTS (SELECT 1 FROM DichVu WHERE maDV = 'DV002')
+    INSERT INTO DichVu (maDV, tenDV, moTa, donGia, soLanThucHien) VALUES ('DV002', N'Kiểm tra và vệ sinh hệ thống nạp khí', N'Dịch vụ sửa chữa / bảo dưỡng', 100000, 1);
+IF NOT EXISTS (SELECT 1 FROM DichVu WHERE maDV = 'DV003')
+    INSERT INTO DichVu (maDV, tenDV, moTa, donGia, soLanThucHien) VALUES ('DV003', N'Bảo dưỡng và thay bộ phanh 4 bánh', N'Dịch vụ sửa chữa / bảo dưỡng', 250000, 1);
 GO
 
 /* 15. Phieu bao hanh */
@@ -514,9 +518,10 @@ INSERT INTO PhieuBaoHanh (maPBH, ngayLap, ngayBD, ngayKT, trangThaiBH, maKH, soV
 GO
 
 /* 16. Chi tiet phieu bao hanh */
-INSERT INTO ChiTietPhieuBaoHanh (maPBH, maPT, tenHangMuc, thoiHanBaoHanh, ngayHetHan, dieuKienBaoHanh, ghiChu, lyDo, huongXuLy) VALUES
-('BH001', 'PT001', N'Lọc dầu & gioăng làm kín', 12, '2027-03-01', N'Bảo hành lỗi rò rỉ do lắp ráp', N'Chính hãng', N'Bảo hành lọc dầu', N'Kiểm tra và thay mới nếu lỗi rò rỉ'),
-('BH002', 'PT002', N'Bugi đánh lửa', 12, '2027-03-05', N'Bảo hành lỗi mất lửa điện tử', N'Chính hãng', N'Bảo hành lọc gió', N'Kiểm tra tình trạng lọc');
+INSERT INTO ChiTietPhieuBaoHanh (maPBH, maPT, tenHangMuc, thoiHanBaoHanh, ngayHetHan, dieuKienBaoHanh, ghiChu) VALUES
+
+('BH001', 'PT001', N'Lọc dầu & gioăng làm kín', 12, '2027-03-01', N'Bảo hành lỗi rò rỉ do lắp ráp', N'Chính hãng'),
+('BH002', 'PT002', N'Bugi đánh lửa', 12, '2027-03-05', N'Bảo hành lỗi mất lửa điện tử', N'Chính hãng');
 GO
 
 /* 18. Phieu nhap kho */
@@ -833,8 +838,8 @@ IF NOT EXISTS (SELECT 1 FROM PhieuSuaChua WHERE maPSC=N'SC101')
  INSERT INTO PhieuSuaChua (maPSC,maPTN,maNV,maKH,soVIN,ngayBD,ngayHoanThanhDuKien,trangThai) VALUES (N'SC101',N'TN101',N'NV101',N'KH101',N'VN101A20101000101',N'2026-10-15T09:00:00',N'2026-10-16',N'HOAN_THANH');
 IF NOT EXISTS (SELECT 1 FROM ChiTietSuaChua WHERE maPSC=N'SC101' AND maPT=N'PT101')
  INSERT INTO ChiTietSuaChua (maPSC,maPT,noiDungSC,tenPhuTung,soLuong,donGia,trangThai) VALUES (N'SC101',N'PT101',N'Thay thế theo kết quả kiểm tra',N'Lọc dầu động cơ',1,150000,N'DA_HOAN_THANH');
-IF NOT EXISTS (SELECT 1 FROM ChiTietCongViecSuaChua WHERE maPSC=N'SC101' AND stt=1)
- INSERT INTO ChiTietCongViecSuaChua (maPSC,stt,noiDungCongViec,tenKTV,tienCong) VALUES (N'SC101',1,N'Kiểm tra, thay thế và chạy thử',N'Lê Văn Cường',200000);
+IF NOT EXISTS (SELECT 1 FROM ChiTietPhieuSuaChua WHERE maPSC = N'SC101' AND noiDungSC = N'Kiểm tra, thay thế và chạy thử')
+    INSERT INTO ChiTietPhieuSuaChua (maPSC, maPT, noiDungSC, tenPhuTung, soLuong, donGiaPT, maDV, tenDV, donGiaDV, trangThai) VALUES (N'SC101', NULL, N'Kiểm tra, thay thế và chạy thử', NULL, 1, 0, NULL, N'Kiểm tra, thay thế và chạy thử', 200000, N'DA_HOAN_THANH');
 IF NOT EXISTS (SELECT 1 FROM PhieuXuatKho WHERE maPhieuXuat='PX101') BEGIN
 IF NOT EXISTS (SELECT 1 FROM PhieuXuatKho WHERE maPhieuXuat=N'PX101')
  INSERT INTO PhieuXuatKho (maPhieuXuat,maPSC,maNV,ngayXuat,trangThai,lyDoXuat) VALUES (N'PX101',N'SC101',N'NV03',N'2026-10-15T10:00:00',N'Đã xuất',N'Xuất theo phiếu sửa chữa');
@@ -846,8 +851,8 @@ IF NOT EXISTS (SELECT 1 FROM HoaDon WHERE maHD=N'HD101')
  INSERT INTO HoaDon (maHD,maKH,maNV,ngayLap,hinhThucThanhToan,tienDichVu,tienPhuTung,giamGia,ghiChu,trangThai) VALUES (N'HD101',N'KH101',N'NV05',N'2026-10-15',N'TIEN_MAT',200000,150000,0,N'Bảo dưỡng định kỳ',N'DA_THANH_TOAN');
 IF NOT EXISTS (SELECT 1 FROM ChiTietHoaDon WHERE maHD=N'HD101' AND maPT=N'PT101')
  INSERT INTO ChiTietHoaDon (maHD,maPT,tenPhuTung,soLuong,donGia) VALUES (N'HD101',N'PT101',N'Lọc dầu động cơ',1,150000);
-IF NOT EXISTS (SELECT 1 FROM ChiTietDichVuHoaDon WHERE maHD=N'HD101' AND stt=1)
- INSERT INTO ChiTietDichVuHoaDon (maHD,stt,tenDichVu,soLuong,donGia) VALUES (N'HD101',1,N'Kiểm tra, thay thế và chạy thử',1,200000);
+IF NOT EXISTS (SELECT 1 FROM DichVu WHERE maDV = 'DV004')
+    INSERT INTO DichVu (maDV, tenDV, moTa, donGia, soLanThucHien) VALUES ('DV004', N'Kiểm tra, thay thế và chạy thử', N'Dịch vụ sửa chữa / bảo dưỡng', 200000, 1);
 IF NOT EXISTS (SELECT 1 FROM PhieuBaoHanh WHERE maPBH=N'PBH101')
  INSERT INTO PhieuBaoHanh (maPBH,ngayBD,ngayKT,trangThaiBH,maKH,soVIN,maHoaDon,maNV,ngayLap,ghiChu) VALUES (N'PBH101',N'2026-10-15',N'2027-04-15',N'CON_HAN',N'KH101',N'VN101A20101000101',N'HD101',N'NV01',N'2026-10-15',N'Bảo hành vật tư thay thế');
 IF NOT EXISTS (SELECT 1 FROM ChiTietPhieuBaoHanh WHERE maPBH=N'PBH101' AND maPT=N'PT101')
@@ -858,8 +863,8 @@ IF NOT EXISTS (SELECT 1 FROM PhieuSuaChua WHERE maPSC=N'SC102')
  INSERT INTO PhieuSuaChua (maPSC,maPTN,maNV,maKH,soVIN,ngayBD,ngayHoanThanhDuKien,trangThai) VALUES (N'SC102',N'TN102',N'NV102',N'KH102',N'VN102A20102000102',N'2026-10-16T09:00:00',N'2026-10-17',N'HOAN_THANH');
 IF NOT EXISTS (SELECT 1 FROM ChiTietSuaChua WHERE maPSC=N'SC102' AND maPT=N'PT102')
  INSERT INTO ChiTietSuaChua (maPSC,maPT,noiDungSC,tenPhuTung,soLuong,donGia,trangThai) VALUES (N'SC102',N'PT102',N'Thay thế theo kết quả kiểm tra',N'Lọc gió động cơ',1,220000,N'DA_HOAN_THANH');
-IF NOT EXISTS (SELECT 1 FROM ChiTietCongViecSuaChua WHERE maPSC=N'SC102' AND stt=1)
- INSERT INTO ChiTietCongViecSuaChua (maPSC,stt,noiDungCongViec,tenKTV,tienCong) VALUES (N'SC102',1,N'Kiểm tra, thay thế và chạy thử',N'Hoàng Đình Kha',200000);
+IF NOT EXISTS (SELECT 1 FROM ChiTietPhieuSuaChua WHERE maPSC = N'SC102' AND noiDungSC = N'Kiểm tra, thay thế và chạy thử')
+    INSERT INTO ChiTietPhieuSuaChua (maPSC, maPT, noiDungSC, tenPhuTung, soLuong, donGiaPT, maDV, tenDV, donGiaDV, trangThai) VALUES (N'SC102', NULL, N'Kiểm tra, thay thế và chạy thử', NULL, 1, 0, NULL, N'Kiểm tra, thay thế và chạy thử', 200000, N'DA_HOAN_THANH');
 IF NOT EXISTS (SELECT 1 FROM PhieuXuatKho WHERE maPhieuXuat='PX102') BEGIN
 IF NOT EXISTS (SELECT 1 FROM PhieuXuatKho WHERE maPhieuXuat=N'PX102')
  INSERT INTO PhieuXuatKho (maPhieuXuat,maPSC,maNV,ngayXuat,trangThai,lyDoXuat) VALUES (N'PX102',N'SC102',N'NV03',N'2026-10-16T10:00:00',N'Đã xuất',N'Xuất theo phiếu sửa chữa');
@@ -871,8 +876,8 @@ IF NOT EXISTS (SELECT 1 FROM HoaDon WHERE maHD=N'HD102')
  INSERT INTO HoaDon (maHD,maKH,maNV,ngayLap,hinhThucThanhToan,tienDichVu,tienPhuTung,giamGia,ghiChu,trangThai) VALUES (N'HD102',N'KH102',N'NV05',N'2026-10-16',N'CHUYEN_KHOAN',200000,220000,0,N'Bảo dưỡng định kỳ',N'DA_THANH_TOAN');
 IF NOT EXISTS (SELECT 1 FROM ChiTietHoaDon WHERE maHD=N'HD102' AND maPT=N'PT102')
  INSERT INTO ChiTietHoaDon (maHD,maPT,tenPhuTung,soLuong,donGia) VALUES (N'HD102',N'PT102',N'Lọc gió động cơ',1,220000);
-IF NOT EXISTS (SELECT 1 FROM ChiTietDichVuHoaDon WHERE maHD=N'HD102' AND stt=1)
- INSERT INTO ChiTietDichVuHoaDon (maHD,stt,tenDichVu,soLuong,donGia) VALUES (N'HD102',1,N'Kiểm tra, thay thế và chạy thử',1,200000);
+IF NOT EXISTS (SELECT 1 FROM DichVu WHERE maDV = 'DV005')
+    INSERT INTO DichVu (maDV, tenDV, moTa, donGia, soLanThucHien) VALUES ('DV005', N'Kiểm tra, thay thế và chạy thử', N'Dịch vụ sửa chữa / bảo dưỡng', 200000, 1);
 IF NOT EXISTS (SELECT 1 FROM PhieuBaoHanh WHERE maPBH=N'PBH102')
  INSERT INTO PhieuBaoHanh (maPBH,ngayBD,ngayKT,trangThaiBH,maKH,soVIN,maHoaDon,maNV,ngayLap,ghiChu) VALUES (N'PBH102',N'2026-10-16',N'2027-04-16',N'CON_HAN',N'KH102',N'VN102A20102000102',N'HD102',N'NV01',N'2026-10-16',N'Bảo hành vật tư thay thế');
 IF NOT EXISTS (SELECT 1 FROM ChiTietPhieuBaoHanh WHERE maPBH=N'PBH102' AND maPT=N'PT102')
@@ -883,8 +888,8 @@ IF NOT EXISTS (SELECT 1 FROM PhieuSuaChua WHERE maPSC=N'SC103')
  INSERT INTO PhieuSuaChua (maPSC,maPTN,maNV,maKH,soVIN,ngayBD,ngayHoanThanhDuKien,trangThai) VALUES (N'SC103',N'TN103',N'NV101',N'KH103',N'VN103A20103000103',N'2026-10-17T09:00:00',N'2026-10-18',N'HOAN_THANH');
 IF NOT EXISTS (SELECT 1 FROM ChiTietSuaChua WHERE maPSC=N'SC103' AND maPT=N'PT103')
  INSERT INTO ChiTietSuaChua (maPSC,maPT,noiDungSC,tenPhuTung,soLuong,donGia,trangThai) VALUES (N'SC103',N'PT103',N'Thay thế theo kết quả kiểm tra',N'Bugi iridium',1,250000,N'DA_HOAN_THANH');
-IF NOT EXISTS (SELECT 1 FROM ChiTietCongViecSuaChua WHERE maPSC=N'SC103' AND stt=1)
- INSERT INTO ChiTietCongViecSuaChua (maPSC,stt,noiDungCongViec,tenKTV,tienCong) VALUES (N'SC103',1,N'Kiểm tra, thay thế và chạy thử',N'Lê Văn Cường',200000);
+IF NOT EXISTS (SELECT 1 FROM ChiTietPhieuSuaChua WHERE maPSC = N'SC103' AND noiDungSC = N'Kiểm tra, thay thế và chạy thử')
+    INSERT INTO ChiTietPhieuSuaChua (maPSC, maPT, noiDungSC, tenPhuTung, soLuong, donGiaPT, maDV, tenDV, donGiaDV, trangThai) VALUES (N'SC103', NULL, N'Kiểm tra, thay thế và chạy thử', NULL, 1, 0, NULL, N'Kiểm tra, thay thế và chạy thử', 200000, N'DA_HOAN_THANH');
 IF NOT EXISTS (SELECT 1 FROM PhieuXuatKho WHERE maPhieuXuat='PX103') BEGIN
 IF NOT EXISTS (SELECT 1 FROM PhieuXuatKho WHERE maPhieuXuat=N'PX103')
  INSERT INTO PhieuXuatKho (maPhieuXuat,maPSC,maNV,ngayXuat,trangThai,lyDoXuat) VALUES (N'PX103',N'SC103',N'NV03',N'2026-10-17T10:00:00',N'Đã xuất',N'Xuất theo phiếu sửa chữa');
@@ -896,8 +901,8 @@ IF NOT EXISTS (SELECT 1 FROM HoaDon WHERE maHD=N'HD103')
  INSERT INTO HoaDon (maHD,maKH,maNV,ngayLap,hinhThucThanhToan,tienDichVu,tienPhuTung,giamGia,ghiChu,trangThai) VALUES (N'HD103',N'KH103',N'NV05',N'2026-10-17',N'THE_POS',200000,250000,0,N'Bảo dưỡng định kỳ',N'DA_THANH_TOAN');
 IF NOT EXISTS (SELECT 1 FROM ChiTietHoaDon WHERE maHD=N'HD103' AND maPT=N'PT103')
  INSERT INTO ChiTietHoaDon (maHD,maPT,tenPhuTung,soLuong,donGia) VALUES (N'HD103',N'PT103',N'Bugi iridium',1,250000);
-IF NOT EXISTS (SELECT 1 FROM ChiTietDichVuHoaDon WHERE maHD=N'HD103' AND stt=1)
- INSERT INTO ChiTietDichVuHoaDon (maHD,stt,tenDichVu,soLuong,donGia) VALUES (N'HD103',1,N'Kiểm tra, thay thế và chạy thử',1,200000);
+IF NOT EXISTS (SELECT 1 FROM DichVu WHERE maDV = 'DV006')
+    INSERT INTO DichVu (maDV, tenDV, moTa, donGia, soLanThucHien) VALUES ('DV006', N'Kiểm tra, thay thế và chạy thử', N'Dịch vụ sửa chữa / bảo dưỡng', 200000, 1);
 IF NOT EXISTS (SELECT 1 FROM PhieuBaoHanh WHERE maPBH=N'PBH103')
  INSERT INTO PhieuBaoHanh (maPBH,ngayBD,ngayKT,trangThaiBH,maKH,soVIN,maHoaDon,maNV,ngayLap,ghiChu) VALUES (N'PBH103',N'2026-10-17',N'2027-04-17',N'CON_HAN',N'KH103',N'VN103A20103000103',N'HD103',N'NV01',N'2026-10-17',N'Bảo hành vật tư thay thế');
 IF NOT EXISTS (SELECT 1 FROM ChiTietPhieuBaoHanh WHERE maPBH=N'PBH103' AND maPT=N'PT103')
@@ -908,8 +913,8 @@ IF NOT EXISTS (SELECT 1 FROM PhieuSuaChua WHERE maPSC=N'SC104')
  INSERT INTO PhieuSuaChua (maPSC,maPTN,maNV,maKH,soVIN,ngayBD,ngayHoanThanhDuKien,trangThai) VALUES (N'SC104',N'TN104',N'NV102',N'KH104',N'VN104A20104000104',N'2026-10-18T09:00:00',N'2026-10-19',N'HOAN_THANH');
 IF NOT EXISTS (SELECT 1 FROM ChiTietSuaChua WHERE maPSC=N'SC104' AND maPT=N'PT104')
  INSERT INTO ChiTietSuaChua (maPSC,maPT,noiDungSC,tenPhuTung,soLuong,donGia,trangThai) VALUES (N'SC104',N'PT104',N'Thay thế theo kết quả kiểm tra',N'Dầu động cơ 5W30',1,180000,N'DA_HOAN_THANH');
-IF NOT EXISTS (SELECT 1 FROM ChiTietCongViecSuaChua WHERE maPSC=N'SC104' AND stt=1)
- INSERT INTO ChiTietCongViecSuaChua (maPSC,stt,noiDungCongViec,tenKTV,tienCong) VALUES (N'SC104',1,N'Kiểm tra, thay thế và chạy thử',N'Hoàng Đình Kha',200000);
+IF NOT EXISTS (SELECT 1 FROM ChiTietPhieuSuaChua WHERE maPSC = N'SC104' AND noiDungSC = N'Kiểm tra, thay thế và chạy thử')
+    INSERT INTO ChiTietPhieuSuaChua (maPSC, maPT, noiDungSC, tenPhuTung, soLuong, donGiaPT, maDV, tenDV, donGiaDV, trangThai) VALUES (N'SC104', NULL, N'Kiểm tra, thay thế và chạy thử', NULL, 1, 0, NULL, N'Kiểm tra, thay thế và chạy thử', 200000, N'DA_HOAN_THANH');
 IF NOT EXISTS (SELECT 1 FROM PhieuXuatKho WHERE maPhieuXuat='PX104') BEGIN
 IF NOT EXISTS (SELECT 1 FROM PhieuXuatKho WHERE maPhieuXuat=N'PX104')
  INSERT INTO PhieuXuatKho (maPhieuXuat,maPSC,maNV,ngayXuat,trangThai,lyDoXuat) VALUES (N'PX104',N'SC104',N'NV03',N'2026-10-18T10:00:00',N'Đã xuất',N'Xuất theo phiếu sửa chữa');
@@ -921,8 +926,8 @@ IF NOT EXISTS (SELECT 1 FROM HoaDon WHERE maHD=N'HD104')
  INSERT INTO HoaDon (maHD,maKH,maNV,ngayLap,hinhThucThanhToan,tienDichVu,tienPhuTung,giamGia,ghiChu,trangThai) VALUES (N'HD104',N'KH104',N'NV05',N'2026-10-18',N'TIEN_MAT',200000,180000,0,N'Bảo dưỡng định kỳ',N'DA_THANH_TOAN');
 IF NOT EXISTS (SELECT 1 FROM ChiTietHoaDon WHERE maHD=N'HD104' AND maPT=N'PT104')
  INSERT INTO ChiTietHoaDon (maHD,maPT,tenPhuTung,soLuong,donGia) VALUES (N'HD104',N'PT104',N'Dầu động cơ 5W30',1,180000);
-IF NOT EXISTS (SELECT 1 FROM ChiTietDichVuHoaDon WHERE maHD=N'HD104' AND stt=1)
- INSERT INTO ChiTietDichVuHoaDon (maHD,stt,tenDichVu,soLuong,donGia) VALUES (N'HD104',1,N'Kiểm tra, thay thế và chạy thử',1,200000);
+IF NOT EXISTS (SELECT 1 FROM DichVu WHERE maDV = 'DV007')
+    INSERT INTO DichVu (maDV, tenDV, moTa, donGia, soLanThucHien) VALUES ('DV007', N'Kiểm tra, thay thế và chạy thử', N'Dịch vụ sửa chữa / bảo dưỡng', 200000, 1);
 IF NOT EXISTS (SELECT 1 FROM PhieuBaoHanh WHERE maPBH=N'PBH104')
  INSERT INTO PhieuBaoHanh (maPBH,ngayBD,ngayKT,trangThaiBH,maKH,soVIN,maHoaDon,maNV,ngayLap,ghiChu) VALUES (N'PBH104',N'2026-10-18',N'2027-04-18',N'CON_HAN',N'KH104',N'VN104A20104000104',N'HD104',N'NV01',N'2026-10-18',N'Bảo hành vật tư thay thế');
 IF NOT EXISTS (SELECT 1 FROM ChiTietPhieuBaoHanh WHERE maPBH=N'PBH104' AND maPT=N'PT104')
@@ -933,8 +938,8 @@ IF NOT EXISTS (SELECT 1 FROM PhieuSuaChua WHERE maPSC=N'SC105')
  INSERT INTO PhieuSuaChua (maPSC,maPTN,maNV,maKH,soVIN,ngayBD,ngayHoanThanhDuKien,trangThai) VALUES (N'SC105',N'TN105',N'NV101',N'KH105',N'VN105A20105000105',N'2026-10-19T09:00:00',N'2026-10-20',N'HOAN_THANH');
 IF NOT EXISTS (SELECT 1 FROM ChiTietSuaChua WHERE maPSC=N'SC105' AND maPT=N'PT105')
  INSERT INTO ChiTietSuaChua (maPSC,maPT,noiDungSC,tenPhuTung,soLuong,donGia,trangThai) VALUES (N'SC105',N'PT105',N'Thay thế theo kết quả kiểm tra',N'Má phanh trước',1,850000,N'DA_HOAN_THANH');
-IF NOT EXISTS (SELECT 1 FROM ChiTietCongViecSuaChua WHERE maPSC=N'SC105' AND stt=1)
- INSERT INTO ChiTietCongViecSuaChua (maPSC,stt,noiDungCongViec,tenKTV,tienCong) VALUES (N'SC105',1,N'Kiểm tra, thay thế và chạy thử',N'Lê Văn Cường',200000);
+IF NOT EXISTS (SELECT 1 FROM ChiTietPhieuSuaChua WHERE maPSC = N'SC105' AND noiDungSC = N'Kiểm tra, thay thế và chạy thử')
+    INSERT INTO ChiTietPhieuSuaChua (maPSC, maPT, noiDungSC, tenPhuTung, soLuong, donGiaPT, maDV, tenDV, donGiaDV, trangThai) VALUES (N'SC105', NULL, N'Kiểm tra, thay thế và chạy thử', NULL, 1, 0, NULL, N'Kiểm tra, thay thế và chạy thử', 200000, N'DA_HOAN_THANH');
 IF NOT EXISTS (SELECT 1 FROM PhieuXuatKho WHERE maPhieuXuat='PX105') BEGIN
 IF NOT EXISTS (SELECT 1 FROM PhieuXuatKho WHERE maPhieuXuat=N'PX105')
  INSERT INTO PhieuXuatKho (maPhieuXuat,maPSC,maNV,ngayXuat,trangThai,lyDoXuat) VALUES (N'PX105',N'SC105',N'NV03',N'2026-10-19T10:00:00',N'Đã xuất',N'Xuất theo phiếu sửa chữa');
@@ -946,8 +951,8 @@ IF NOT EXISTS (SELECT 1 FROM HoaDon WHERE maHD=N'HD105')
  INSERT INTO HoaDon (maHD,maKH,maNV,ngayLap,hinhThucThanhToan,tienDichVu,tienPhuTung,giamGia,ghiChu,trangThai) VALUES (N'HD105',N'KH105',N'NV05',N'2026-10-19',N'CHUYEN_KHOAN',200000,850000,0,N'Bảo dưỡng định kỳ',N'DA_THANH_TOAN');
 IF NOT EXISTS (SELECT 1 FROM ChiTietHoaDon WHERE maHD=N'HD105' AND maPT=N'PT105')
  INSERT INTO ChiTietHoaDon (maHD,maPT,tenPhuTung,soLuong,donGia) VALUES (N'HD105',N'PT105',N'Má phanh trước',1,850000);
-IF NOT EXISTS (SELECT 1 FROM ChiTietDichVuHoaDon WHERE maHD=N'HD105' AND stt=1)
- INSERT INTO ChiTietDichVuHoaDon (maHD,stt,tenDichVu,soLuong,donGia) VALUES (N'HD105',1,N'Kiểm tra, thay thế và chạy thử',1,200000);
+IF NOT EXISTS (SELECT 1 FROM DichVu WHERE maDV = 'DV008')
+    INSERT INTO DichVu (maDV, tenDV, moTa, donGia, soLanThucHien) VALUES ('DV008', N'Kiểm tra, thay thế và chạy thử', N'Dịch vụ sửa chữa / bảo dưỡng', 200000, 1);
 IF NOT EXISTS (SELECT 1 FROM PhieuBaoHanh WHERE maPBH=N'PBH105')
  INSERT INTO PhieuBaoHanh (maPBH,ngayBD,ngayKT,trangThaiBH,maKH,soVIN,maHoaDon,maNV,ngayLap,ghiChu) VALUES (N'PBH105',N'2026-10-19',N'2027-04-19',N'CON_HAN',N'KH105',N'VN105A20105000105',N'HD105',N'NV01',N'2026-10-19',N'Bảo hành vật tư thay thế');
 IF NOT EXISTS (SELECT 1 FROM ChiTietPhieuBaoHanh WHERE maPBH=N'PBH105' AND maPT=N'PT105')
@@ -958,8 +963,8 @@ IF NOT EXISTS (SELECT 1 FROM PhieuSuaChua WHERE maPSC=N'SC106')
  INSERT INTO PhieuSuaChua (maPSC,maPTN,maNV,maKH,soVIN,ngayBD,ngayHoanThanhDuKien,trangThai) VALUES (N'SC106',N'TN106',N'NV102',N'KH106',N'VN106A20106000106',N'2026-10-20T09:00:00',N'2026-10-21',N'HOAN_THANH');
 IF NOT EXISTS (SELECT 1 FROM ChiTietSuaChua WHERE maPSC=N'SC106' AND maPT=N'PT106')
  INSERT INTO ChiTietSuaChua (maPSC,maPT,noiDungSC,tenPhuTung,soLuong,donGia,trangThai) VALUES (N'SC106',N'PT106',N'Thay thế theo kết quả kiểm tra',N'Lọc gió điều hòa',1,200000,N'DA_HOAN_THANH');
-IF NOT EXISTS (SELECT 1 FROM ChiTietCongViecSuaChua WHERE maPSC=N'SC106' AND stt=1)
- INSERT INTO ChiTietCongViecSuaChua (maPSC,stt,noiDungCongViec,tenKTV,tienCong) VALUES (N'SC106',1,N'Kiểm tra, thay thế và chạy thử',N'Hoàng Đình Kha',200000);
+IF NOT EXISTS (SELECT 1 FROM ChiTietPhieuSuaChua WHERE maPSC = N'SC106' AND noiDungSC = N'Kiểm tra, thay thế và chạy thử')
+    INSERT INTO ChiTietPhieuSuaChua (maPSC, maPT, noiDungSC, tenPhuTung, soLuong, donGiaPT, maDV, tenDV, donGiaDV, trangThai) VALUES (N'SC106', NULL, N'Kiểm tra, thay thế và chạy thử', NULL, 1, 0, NULL, N'Kiểm tra, thay thế và chạy thử', 200000, N'DA_HOAN_THANH');
 IF NOT EXISTS (SELECT 1 FROM PhieuXuatKho WHERE maPhieuXuat='PX106') BEGIN
 IF NOT EXISTS (SELECT 1 FROM PhieuXuatKho WHERE maPhieuXuat=N'PX106')
  INSERT INTO PhieuXuatKho (maPhieuXuat,maPSC,maNV,ngayXuat,trangThai,lyDoXuat) VALUES (N'PX106',N'SC106',N'NV03',N'2026-10-20T10:00:00',N'Đã xuất',N'Xuất theo phiếu sửa chữa');
@@ -971,8 +976,8 @@ IF NOT EXISTS (SELECT 1 FROM HoaDon WHERE maHD=N'HD106')
  INSERT INTO HoaDon (maHD,maKH,maNV,ngayLap,hinhThucThanhToan,tienDichVu,tienPhuTung,giamGia,ghiChu,trangThai) VALUES (N'HD106',N'KH106',N'NV05',N'2026-10-20',N'THE_POS',200000,200000,0,N'Bảo dưỡng định kỳ',N'DA_THANH_TOAN');
 IF NOT EXISTS (SELECT 1 FROM ChiTietHoaDon WHERE maHD=N'HD106' AND maPT=N'PT106')
  INSERT INTO ChiTietHoaDon (maHD,maPT,tenPhuTung,soLuong,donGia) VALUES (N'HD106',N'PT106',N'Lọc gió điều hòa',1,200000);
-IF NOT EXISTS (SELECT 1 FROM ChiTietDichVuHoaDon WHERE maHD=N'HD106' AND stt=1)
- INSERT INTO ChiTietDichVuHoaDon (maHD,stt,tenDichVu,soLuong,donGia) VALUES (N'HD106',1,N'Kiểm tra, thay thế và chạy thử',1,200000);
+IF NOT EXISTS (SELECT 1 FROM DichVu WHERE maDV = 'DV009')
+    INSERT INTO DichVu (maDV, tenDV, moTa, donGia, soLanThucHien) VALUES ('DV009', N'Kiểm tra, thay thế và chạy thử', N'Dịch vụ sửa chữa / bảo dưỡng', 200000, 1);
 IF NOT EXISTS (SELECT 1 FROM PhieuBaoHanh WHERE maPBH=N'PBH106')
  INSERT INTO PhieuBaoHanh (maPBH,ngayBD,ngayKT,trangThaiBH,maKH,soVIN,maHoaDon,maNV,ngayLap,ghiChu) VALUES (N'PBH106',N'2026-10-20',N'2027-04-20',N'CON_HAN',N'KH106',N'VN106A20106000106',N'HD106',N'NV01',N'2026-10-20',N'Bảo hành vật tư thay thế');
 IF NOT EXISTS (SELECT 1 FROM ChiTietPhieuBaoHanh WHERE maPBH=N'PBH106' AND maPT=N'PT106')
@@ -983,8 +988,8 @@ IF NOT EXISTS (SELECT 1 FROM PhieuSuaChua WHERE maPSC=N'SC107')
  INSERT INTO PhieuSuaChua (maPSC,maPTN,maNV,maKH,soVIN,ngayBD,ngayHoanThanhDuKien,trangThai) VALUES (N'SC107',N'TN107',N'NV101',N'KH107',N'VN107A20107000107',N'2026-10-21T09:00:00',N'2026-10-22',N'HOAN_THANH');
 IF NOT EXISTS (SELECT 1 FROM ChiTietSuaChua WHERE maPSC=N'SC107' AND maPT=N'PT107')
  INSERT INTO ChiTietSuaChua (maPSC,maPT,noiDungSC,tenPhuTung,soLuong,donGia,trangThai) VALUES (N'SC107',N'PT107',N'Thay thế theo kết quả kiểm tra',N'Ắc quy 12V 60Ah',1,1850000,N'DA_HOAN_THANH');
-IF NOT EXISTS (SELECT 1 FROM ChiTietCongViecSuaChua WHERE maPSC=N'SC107' AND stt=1)
- INSERT INTO ChiTietCongViecSuaChua (maPSC,stt,noiDungCongViec,tenKTV,tienCong) VALUES (N'SC107',1,N'Kiểm tra, thay thế và chạy thử',N'Lê Văn Cường',200000);
+IF NOT EXISTS (SELECT 1 FROM ChiTietPhieuSuaChua WHERE maPSC = N'SC107' AND noiDungSC = N'Kiểm tra, thay thế và chạy thử')
+    INSERT INTO ChiTietPhieuSuaChua (maPSC, maPT, noiDungSC, tenPhuTung, soLuong, donGiaPT, maDV, tenDV, donGiaDV, trangThai) VALUES (N'SC107', NULL, N'Kiểm tra, thay thế và chạy thử', NULL, 1, 0, NULL, N'Kiểm tra, thay thế và chạy thử', 200000, N'DA_HOAN_THANH');
 IF NOT EXISTS (SELECT 1 FROM PhieuXuatKho WHERE maPhieuXuat='PX107') BEGIN
 IF NOT EXISTS (SELECT 1 FROM PhieuXuatKho WHERE maPhieuXuat=N'PX107')
  INSERT INTO PhieuXuatKho (maPhieuXuat,maPSC,maNV,ngayXuat,trangThai,lyDoXuat) VALUES (N'PX107',N'SC107',N'NV03',N'2026-10-21T10:00:00',N'Đã xuất',N'Xuất theo phiếu sửa chữa');
@@ -996,16 +1001,16 @@ IF NOT EXISTS (SELECT 1 FROM HoaDon WHERE maHD=N'HD107')
  INSERT INTO HoaDon (maHD,maKH,maNV,ngayLap,hinhThucThanhToan,tienDichVu,tienPhuTung,giamGia,ghiChu,trangThai) VALUES (N'HD107',N'KH107',N'NV05',N'2026-10-21',N'TIEN_MAT',200000,1850000,0,N'Bảo dưỡng định kỳ',N'DA_THANH_TOAN');
 IF NOT EXISTS (SELECT 1 FROM ChiTietHoaDon WHERE maHD=N'HD107' AND maPT=N'PT107')
  INSERT INTO ChiTietHoaDon (maHD,maPT,tenPhuTung,soLuong,donGia) VALUES (N'HD107',N'PT107',N'Ắc quy 12V 60Ah',1,1850000);
-IF NOT EXISTS (SELECT 1 FROM ChiTietDichVuHoaDon WHERE maHD=N'HD107' AND stt=1)
- INSERT INTO ChiTietDichVuHoaDon (maHD,stt,tenDichVu,soLuong,donGia) VALUES (N'HD107',1,N'Kiểm tra, thay thế và chạy thử',1,200000);
+IF NOT EXISTS (SELECT 1 FROM DichVu WHERE maDV = 'DV010')
+    INSERT INTO DichVu (maDV, tenDV, moTa, donGia, soLanThucHien) VALUES ('DV010', N'Kiểm tra, thay thế và chạy thử', N'Dịch vụ sửa chữa / bảo dưỡng', 200000, 1);
 IF NOT EXISTS (SELECT 1 FROM PhieuTiepNhan WHERE maPTN=N'TN108')
  INSERT INTO PhieuTiepNhan (maPTN,maNV,maKH,soVIN,ngayTN,yeuCauSC,trangThaiXe) VALUES (N'TN108',N'NV01',N'KH108',N'VN108A20108000108',N'2026-10-22T08:00:00',N'Bảo dưỡng định kỳ và kiểm tra an toàn',N'Hoàn thành');
 IF NOT EXISTS (SELECT 1 FROM PhieuSuaChua WHERE maPSC=N'SC108')
  INSERT INTO PhieuSuaChua (maPSC,maPTN,maNV,maKH,soVIN,ngayBD,ngayHoanThanhDuKien,trangThai) VALUES (N'SC108',N'TN108',N'NV102',N'KH108',N'VN108A20108000108',N'2026-10-22T09:00:00',N'2026-10-23',N'HOAN_THANH');
 IF NOT EXISTS (SELECT 1 FROM ChiTietSuaChua WHERE maPSC=N'SC108' AND maPT=N'PT108')
  INSERT INTO ChiTietSuaChua (maPSC,maPT,noiDungSC,tenPhuTung,soLuong,donGia,trangThai) VALUES (N'SC108',N'PT108',N'Thay thế theo kết quả kiểm tra',N'Lốp 205/55R16',1,1600000,N'DA_HOAN_THANH');
-IF NOT EXISTS (SELECT 1 FROM ChiTietCongViecSuaChua WHERE maPSC=N'SC108' AND stt=1)
- INSERT INTO ChiTietCongViecSuaChua (maPSC,stt,noiDungCongViec,tenKTV,tienCong) VALUES (N'SC108',1,N'Kiểm tra, thay thế và chạy thử',N'Hoàng Đình Kha',200000);
+IF NOT EXISTS (SELECT 1 FROM ChiTietPhieuSuaChua WHERE maPSC = N'SC108' AND noiDungSC = N'Kiểm tra, thay thế và chạy thử')
+    INSERT INTO ChiTietPhieuSuaChua (maPSC, maPT, noiDungSC, tenPhuTung, soLuong, donGiaPT, maDV, tenDV, donGiaDV, trangThai) VALUES (N'SC108', NULL, N'Kiểm tra, thay thế và chạy thử', NULL, 1, 0, NULL, N'Kiểm tra, thay thế và chạy thử', 200000, N'DA_HOAN_THANH');
 IF NOT EXISTS (SELECT 1 FROM PhieuXuatKho WHERE maPhieuXuat='PX108') BEGIN
 IF NOT EXISTS (SELECT 1 FROM PhieuXuatKho WHERE maPhieuXuat=N'PX108')
  INSERT INTO PhieuXuatKho (maPhieuXuat,maPSC,maNV,ngayXuat,trangThai,lyDoXuat) VALUES (N'PX108',N'SC108',N'NV03',N'2026-10-22T10:00:00',N'Đã xuất',N'Xuất theo phiếu sửa chữa');
@@ -1017,16 +1022,16 @@ IF NOT EXISTS (SELECT 1 FROM HoaDon WHERE maHD=N'HD108')
  INSERT INTO HoaDon (maHD,maKH,maNV,ngayLap,hinhThucThanhToan,tienDichVu,tienPhuTung,giamGia,ghiChu,trangThai) VALUES (N'HD108',N'KH108',N'NV05',N'2026-10-22',N'CHUYEN_KHOAN',200000,1600000,0,N'Bảo dưỡng định kỳ',N'DA_THANH_TOAN');
 IF NOT EXISTS (SELECT 1 FROM ChiTietHoaDon WHERE maHD=N'HD108' AND maPT=N'PT108')
  INSERT INTO ChiTietHoaDon (maHD,maPT,tenPhuTung,soLuong,donGia) VALUES (N'HD108',N'PT108',N'Lốp 205/55R16',1,1600000);
-IF NOT EXISTS (SELECT 1 FROM ChiTietDichVuHoaDon WHERE maHD=N'HD108' AND stt=1)
- INSERT INTO ChiTietDichVuHoaDon (maHD,stt,tenDichVu,soLuong,donGia) VALUES (N'HD108',1,N'Kiểm tra, thay thế và chạy thử',1,200000);
+IF NOT EXISTS (SELECT 1 FROM DichVu WHERE maDV = 'DV011')
+    INSERT INTO DichVu (maDV, tenDV, moTa, donGia, soLanThucHien) VALUES ('DV011', N'Kiểm tra, thay thế và chạy thử', N'Dịch vụ sửa chữa / bảo dưỡng', 200000, 1);
 IF NOT EXISTS (SELECT 1 FROM PhieuTiepNhan WHERE maPTN=N'TN109')
  INSERT INTO PhieuTiepNhan (maPTN,maNV,maKH,soVIN,ngayTN,yeuCauSC,trangThaiXe) VALUES (N'TN109',N'NV01',N'KH109',N'VN109A20109000109',N'2026-10-23T08:00:00',N'Bảo dưỡng định kỳ và kiểm tra an toàn',N'Hoàn thành');
 IF NOT EXISTS (SELECT 1 FROM PhieuSuaChua WHERE maPSC=N'SC109')
  INSERT INTO PhieuSuaChua (maPSC,maPTN,maNV,maKH,soVIN,ngayBD,ngayHoanThanhDuKien,trangThai) VALUES (N'SC109',N'TN109',N'NV101',N'KH109',N'VN109A20109000109',N'2026-10-23T09:00:00',N'2026-10-24',N'HOAN_THANH');
 IF NOT EXISTS (SELECT 1 FROM ChiTietSuaChua WHERE maPSC=N'SC109' AND maPT=N'PT109')
  INSERT INTO ChiTietSuaChua (maPSC,maPT,noiDungSC,tenPhuTung,soLuong,donGia,trangThai) VALUES (N'SC109',N'PT109',N'Thay thế theo kết quả kiểm tra',N'Gạt mưa trước',1,350000,N'DA_HOAN_THANH');
-IF NOT EXISTS (SELECT 1 FROM ChiTietCongViecSuaChua WHERE maPSC=N'SC109' AND stt=1)
- INSERT INTO ChiTietCongViecSuaChua (maPSC,stt,noiDungCongViec,tenKTV,tienCong) VALUES (N'SC109',1,N'Kiểm tra, thay thế và chạy thử',N'Lê Văn Cường',200000);
+IF NOT EXISTS (SELECT 1 FROM ChiTietPhieuSuaChua WHERE maPSC = N'SC109' AND noiDungSC = N'Kiểm tra, thay thế và chạy thử')
+    INSERT INTO ChiTietPhieuSuaChua (maPSC, maPT, noiDungSC, tenPhuTung, soLuong, donGiaPT, maDV, tenDV, donGiaDV, trangThai) VALUES (N'SC109', NULL, N'Kiểm tra, thay thế và chạy thử', NULL, 1, 0, NULL, N'Kiểm tra, thay thế và chạy thử', 200000, N'DA_HOAN_THANH');
 IF NOT EXISTS (SELECT 1 FROM PhieuXuatKho WHERE maPhieuXuat='PX109') BEGIN
 IF NOT EXISTS (SELECT 1 FROM PhieuXuatKho WHERE maPhieuXuat=N'PX109')
  INSERT INTO PhieuXuatKho (maPhieuXuat,maPSC,maNV,ngayXuat,trangThai,lyDoXuat) VALUES (N'PX109',N'SC109',N'NV03',N'2026-10-23T10:00:00',N'Đã xuất',N'Xuất theo phiếu sửa chữa');
@@ -1038,16 +1043,16 @@ IF NOT EXISTS (SELECT 1 FROM HoaDon WHERE maHD=N'HD109')
  INSERT INTO HoaDon (maHD,maKH,maNV,ngayLap,hinhThucThanhToan,tienDichVu,tienPhuTung,giamGia,ghiChu,trangThai) VALUES (N'HD109',N'KH109',N'NV05',N'2026-10-23',N'THE_POS',200000,350000,0,N'Bảo dưỡng định kỳ',N'DA_THANH_TOAN');
 IF NOT EXISTS (SELECT 1 FROM ChiTietHoaDon WHERE maHD=N'HD109' AND maPT=N'PT109')
  INSERT INTO ChiTietHoaDon (maHD,maPT,tenPhuTung,soLuong,donGia) VALUES (N'HD109',N'PT109',N'Gạt mưa trước',1,350000);
-IF NOT EXISTS (SELECT 1 FROM ChiTietDichVuHoaDon WHERE maHD=N'HD109' AND stt=1)
- INSERT INTO ChiTietDichVuHoaDon (maHD,stt,tenDichVu,soLuong,donGia) VALUES (N'HD109',1,N'Kiểm tra, thay thế và chạy thử',1,200000);
+IF NOT EXISTS (SELECT 1 FROM DichVu WHERE maDV = 'DV012')
+    INSERT INTO DichVu (maDV, tenDV, moTa, donGia, soLanThucHien) VALUES ('DV012', N'Kiểm tra, thay thế và chạy thử', N'Dịch vụ sửa chữa / bảo dưỡng', 200000, 1);
 IF NOT EXISTS (SELECT 1 FROM PhieuTiepNhan WHERE maPTN=N'TN110')
  INSERT INTO PhieuTiepNhan (maPTN,maNV,maKH,soVIN,ngayTN,yeuCauSC,trangThaiXe) VALUES (N'TN110',N'NV01',N'KH110',N'VN110A20110000110',N'2026-10-24T08:00:00',N'Bảo dưỡng định kỳ và kiểm tra an toàn',N'Hoàn thành');
 IF NOT EXISTS (SELECT 1 FROM PhieuSuaChua WHERE maPSC=N'SC110')
  INSERT INTO PhieuSuaChua (maPSC,maPTN,maNV,maKH,soVIN,ngayBD,ngayHoanThanhDuKien,trangThai) VALUES (N'SC110',N'TN110',N'NV102',N'KH110',N'VN110A20110000110',N'2026-10-24T09:00:00',N'2026-10-25',N'HOAN_THANH');
 IF NOT EXISTS (SELECT 1 FROM ChiTietSuaChua WHERE maPSC=N'SC110' AND maPT=N'PT110')
  INSERT INTO ChiTietSuaChua (maPSC,maPT,noiDungSC,tenPhuTung,soLuong,donGia,trangThai) VALUES (N'SC110',N'PT110',N'Thay thế theo kết quả kiểm tra',N'Nước làm mát',1,120000,N'DA_HOAN_THANH');
-IF NOT EXISTS (SELECT 1 FROM ChiTietCongViecSuaChua WHERE maPSC=N'SC110' AND stt=1)
- INSERT INTO ChiTietCongViecSuaChua (maPSC,stt,noiDungCongViec,tenKTV,tienCong) VALUES (N'SC110',1,N'Kiểm tra, thay thế và chạy thử',N'Hoàng Đình Kha',200000);
+IF NOT EXISTS (SELECT 1 FROM ChiTietPhieuSuaChua WHERE maPSC = N'SC110' AND noiDungSC = N'Kiểm tra, thay thế và chạy thử')
+    INSERT INTO ChiTietPhieuSuaChua (maPSC, maPT, noiDungSC, tenPhuTung, soLuong, donGiaPT, maDV, tenDV, donGiaDV, trangThai) VALUES (N'SC110', NULL, N'Kiểm tra, thay thế và chạy thử', NULL, 1, 0, NULL, N'Kiểm tra, thay thế và chạy thử', 200000, N'DA_HOAN_THANH');
 IF NOT EXISTS (SELECT 1 FROM PhieuXuatKho WHERE maPhieuXuat='PX110') BEGIN
 IF NOT EXISTS (SELECT 1 FROM PhieuXuatKho WHERE maPhieuXuat=N'PX110')
  INSERT INTO PhieuXuatKho (maPhieuXuat,maPSC,maNV,ngayXuat,trangThai,lyDoXuat) VALUES (N'PX110',N'SC110',N'NV03',N'2026-10-24T10:00:00',N'Đã xuất',N'Xuất theo phiếu sửa chữa');
@@ -1059,16 +1064,16 @@ IF NOT EXISTS (SELECT 1 FROM HoaDon WHERE maHD=N'HD110')
  INSERT INTO HoaDon (maHD,maKH,maNV,ngayLap,hinhThucThanhToan,tienDichVu,tienPhuTung,giamGia,ghiChu,trangThai) VALUES (N'HD110',N'KH110',N'NV05',N'2026-10-24',N'TIEN_MAT',200000,120000,0,N'Bảo dưỡng định kỳ',N'DA_THANH_TOAN');
 IF NOT EXISTS (SELECT 1 FROM ChiTietHoaDon WHERE maHD=N'HD110' AND maPT=N'PT110')
  INSERT INTO ChiTietHoaDon (maHD,maPT,tenPhuTung,soLuong,donGia) VALUES (N'HD110',N'PT110',N'Nước làm mát',1,120000);
-IF NOT EXISTS (SELECT 1 FROM ChiTietDichVuHoaDon WHERE maHD=N'HD110' AND stt=1)
- INSERT INTO ChiTietDichVuHoaDon (maHD,stt,tenDichVu,soLuong,donGia) VALUES (N'HD110',1,N'Kiểm tra, thay thế và chạy thử',1,200000);
+IF NOT EXISTS (SELECT 1 FROM DichVu WHERE maDV = 'DV013')
+    INSERT INTO DichVu (maDV, tenDV, moTa, donGia, soLanThucHien) VALUES ('DV013', N'Kiểm tra, thay thế và chạy thử', N'Dịch vụ sửa chữa / bảo dưỡng', 200000, 1);
 IF NOT EXISTS (SELECT 1 FROM PhieuTiepNhan WHERE maPTN=N'TN111')
  INSERT INTO PhieuTiepNhan (maPTN,maNV,maKH,soVIN,ngayTN,yeuCauSC,trangThaiXe) VALUES (N'TN111',N'NV01',N'KH111',N'VN111A20111000111',N'2026-10-25T08:00:00',N'Bảo dưỡng định kỳ và kiểm tra an toàn',N'Hoàn thành');
 IF NOT EXISTS (SELECT 1 FROM PhieuSuaChua WHERE maPSC=N'SC111')
  INSERT INTO PhieuSuaChua (maPSC,maPTN,maNV,maKH,soVIN,ngayBD,ngayHoanThanhDuKien,trangThai) VALUES (N'SC111',N'TN111',N'NV101',N'KH111',N'VN111A20111000111',N'2026-10-25T09:00:00',N'2026-10-26',N'HOAN_THANH');
 IF NOT EXISTS (SELECT 1 FROM ChiTietSuaChua WHERE maPSC=N'SC111' AND maPT=N'PT111')
  INSERT INTO ChiTietSuaChua (maPSC,maPT,noiDungSC,tenPhuTung,soLuong,donGia,trangThai) VALUES (N'SC111',N'PT111',N'Thay thế theo kết quả kiểm tra',N'Dầu phanh DOT4',1,180000,N'DA_HOAN_THANH');
-IF NOT EXISTS (SELECT 1 FROM ChiTietCongViecSuaChua WHERE maPSC=N'SC111' AND stt=1)
- INSERT INTO ChiTietCongViecSuaChua (maPSC,stt,noiDungCongViec,tenKTV,tienCong) VALUES (N'SC111',1,N'Kiểm tra, thay thế và chạy thử',N'Lê Văn Cường',200000);
+IF NOT EXISTS (SELECT 1 FROM ChiTietPhieuSuaChua WHERE maPSC = N'SC111' AND noiDungSC = N'Kiểm tra, thay thế và chạy thử')
+    INSERT INTO ChiTietPhieuSuaChua (maPSC, maPT, noiDungSC, tenPhuTung, soLuong, donGiaPT, maDV, tenDV, donGiaDV, trangThai) VALUES (N'SC111', NULL, N'Kiểm tra, thay thế và chạy thử', NULL, 1, 0, NULL, N'Kiểm tra, thay thế và chạy thử', 200000, N'DA_HOAN_THANH');
 IF NOT EXISTS (SELECT 1 FROM PhieuXuatKho WHERE maPhieuXuat='PX111') BEGIN
 IF NOT EXISTS (SELECT 1 FROM PhieuXuatKho WHERE maPhieuXuat=N'PX111')
  INSERT INTO PhieuXuatKho (maPhieuXuat,maPSC,maNV,ngayXuat,trangThai,lyDoXuat) VALUES (N'PX111',N'SC111',N'NV03',N'2026-10-25T10:00:00',N'Đã xuất',N'Xuất theo phiếu sửa chữa');
@@ -1082,8 +1087,8 @@ IF NOT EXISTS (SELECT 1 FROM PhieuSuaChua WHERE maPSC=N'SC112')
  INSERT INTO PhieuSuaChua (maPSC,maPTN,maNV,maKH,soVIN,ngayBD,ngayHoanThanhDuKien,trangThai) VALUES (N'SC112',N'TN112',N'NV102',N'KH112',N'VN112A20112000112',N'2026-10-26T09:00:00',N'2026-10-27',N'HOAN_THANH');
 IF NOT EXISTS (SELECT 1 FROM ChiTietSuaChua WHERE maPSC=N'SC112' AND maPT=N'PT112')
  INSERT INTO ChiTietSuaChua (maPSC,maPT,noiDungSC,tenPhuTung,soLuong,donGia,trangThai) VALUES (N'SC112',N'PT112',N'Thay thế theo kết quả kiểm tra',N'Dây curoa tổng',1,450000,N'DA_HOAN_THANH');
-IF NOT EXISTS (SELECT 1 FROM ChiTietCongViecSuaChua WHERE maPSC=N'SC112' AND stt=1)
- INSERT INTO ChiTietCongViecSuaChua (maPSC,stt,noiDungCongViec,tenKTV,tienCong) VALUES (N'SC112',1,N'Kiểm tra, thay thế và chạy thử',N'Hoàng Đình Kha',200000);
+IF NOT EXISTS (SELECT 1 FROM ChiTietPhieuSuaChua WHERE maPSC = N'SC112' AND noiDungSC = N'Kiểm tra, thay thế và chạy thử')
+    INSERT INTO ChiTietPhieuSuaChua (maPSC, maPT, noiDungSC, tenPhuTung, soLuong, donGiaPT, maDV, tenDV, donGiaDV, trangThai) VALUES (N'SC112', NULL, N'Kiểm tra, thay thế và chạy thử', NULL, 1, 0, NULL, N'Kiểm tra, thay thế và chạy thử', 200000, N'DA_HOAN_THANH');
 IF NOT EXISTS (SELECT 1 FROM PhieuXuatKho WHERE maPhieuXuat='PX112') BEGIN
 IF NOT EXISTS (SELECT 1 FROM PhieuXuatKho WHERE maPhieuXuat=N'PX112')
  INSERT INTO PhieuXuatKho (maPhieuXuat,maPSC,maNV,ngayXuat,trangThai,lyDoXuat) VALUES (N'PX112',N'SC112',N'NV03',N'2026-10-26T10:00:00',N'Đã xuất',N'Xuất theo phiếu sửa chữa');
@@ -1097,8 +1102,8 @@ IF NOT EXISTS (SELECT 1 FROM PhieuSuaChua WHERE maPSC=N'SC113')
  INSERT INTO PhieuSuaChua (maPSC,maPTN,maNV,maKH,soVIN,ngayBD,ngayHoanThanhDuKien,trangThai) VALUES (N'SC113',N'TN113',N'NV101',N'KH113',N'VN113A20113000113',N'2026-10-27T09:00:00',N'2026-10-28',N'CHO_SUA');
 IF NOT EXISTS (SELECT 1 FROM ChiTietSuaChua WHERE maPSC=N'SC113' AND maPT=N'PT113')
  INSERT INTO ChiTietSuaChua (maPSC,maPT,noiDungSC,tenPhuTung,soLuong,donGia,trangThai) VALUES (N'SC113',N'PT113',N'Thay thế theo kết quả kiểm tra',N'Bóng đèn H4',1,120000,N'CHO_THUC_HIEN');
-IF NOT EXISTS (SELECT 1 FROM ChiTietCongViecSuaChua WHERE maPSC=N'SC113' AND stt=1)
- INSERT INTO ChiTietCongViecSuaChua (maPSC,stt,noiDungCongViec,tenKTV,tienCong) VALUES (N'SC113',1,N'Kiểm tra, thay thế và chạy thử',N'Lê Văn Cường',200000);
+IF NOT EXISTS (SELECT 1 FROM ChiTietPhieuSuaChua WHERE maPSC = N'SC113' AND noiDungSC = N'Kiểm tra, thay thế và chạy thử')
+    INSERT INTO ChiTietPhieuSuaChua (maPSC, maPT, noiDungSC, tenPhuTung, soLuong, donGiaPT, maDV, tenDV, donGiaDV, trangThai) VALUES (N'SC113', NULL, N'Kiểm tra, thay thế và chạy thử', NULL, 1, 0, NULL, N'Kiểm tra, thay thế và chạy thử', 200000, N'DA_HOAN_THANH');
 IF NOT EXISTS (SELECT 1 FROM PhieuXuatKho WHERE maPhieuXuat='PX113') BEGIN
 IF NOT EXISTS (SELECT 1 FROM PhieuXuatKho WHERE maPhieuXuat=N'PX113')
  INSERT INTO PhieuXuatKho (maPhieuXuat,maPSC,maNV,ngayXuat,trangThai,lyDoXuat) VALUES (N'PX113',N'SC113',N'NV03',N'2026-10-27T10:00:00',N'Chờ xuất',N'Xuất theo phiếu sửa chữa');
@@ -1111,8 +1116,8 @@ IF NOT EXISTS (SELECT 1 FROM PhieuSuaChua WHERE maPSC=N'SC114')
  INSERT INTO PhieuSuaChua (maPSC,maPTN,maNV,maKH,soVIN,ngayBD,ngayHoanThanhDuKien,trangThai) VALUES (N'SC114',N'TN114',N'NV102',N'KH114',N'VN114A20114000114',N'2026-10-27T09:00:00',N'2026-10-28',N'CHO_SUA');
 IF NOT EXISTS (SELECT 1 FROM ChiTietSuaChua WHERE maPSC=N'SC114' AND maPT=N'PT114')
  INSERT INTO ChiTietSuaChua (maPSC,maPT,noiDungSC,tenPhuTung,soLuong,donGia,trangThai) VALUES (N'SC114',N'PT114',N'Thay thế theo kết quả kiểm tra',N'Giảm xóc trước',1,1400000,N'CHO_THUC_HIEN');
-IF NOT EXISTS (SELECT 1 FROM ChiTietCongViecSuaChua WHERE maPSC=N'SC114' AND stt=1)
- INSERT INTO ChiTietCongViecSuaChua (maPSC,stt,noiDungCongViec,tenKTV,tienCong) VALUES (N'SC114',1,N'Kiểm tra, thay thế và chạy thử',N'Hoàng Đình Kha',200000);
+IF NOT EXISTS (SELECT 1 FROM ChiTietPhieuSuaChua WHERE maPSC = N'SC114' AND noiDungSC = N'Kiểm tra, thay thế và chạy thử')
+    INSERT INTO ChiTietPhieuSuaChua (maPSC, maPT, noiDungSC, tenPhuTung, soLuong, donGiaPT, maDV, tenDV, donGiaDV, trangThai) VALUES (N'SC114', NULL, N'Kiểm tra, thay thế và chạy thử', NULL, 1, 0, NULL, N'Kiểm tra, thay thế và chạy thử', 200000, N'DA_HOAN_THANH');
 IF NOT EXISTS (SELECT 1 FROM PhieuXuatKho WHERE maPhieuXuat='PX114') BEGIN
 IF NOT EXISTS (SELECT 1 FROM PhieuXuatKho WHERE maPhieuXuat=N'PX114')
  INSERT INTO PhieuXuatKho (maPhieuXuat,maPSC,maNV,ngayXuat,trangThai,lyDoXuat) VALUES (N'PX114',N'SC114',N'NV03',N'2026-10-27T10:00:00',N'Chờ xuất',N'Xuất theo phiếu sửa chữa');
@@ -1125,8 +1130,8 @@ IF NOT EXISTS (SELECT 1 FROM PhieuSuaChua WHERE maPSC=N'SC115')
  INSERT INTO PhieuSuaChua (maPSC,maPTN,maNV,maKH,soVIN,ngayBD,ngayHoanThanhDuKien,trangThai) VALUES (N'SC115',N'TN115',N'NV101',N'KH115',N'VN115A20115000115',N'2026-10-27T09:00:00',N'2026-10-28',N'DANG_SUA');
 IF NOT EXISTS (SELECT 1 FROM ChiTietSuaChua WHERE maPSC=N'SC115' AND maPT=N'PT115')
  INSERT INTO ChiTietSuaChua (maPSC,maPT,noiDungSC,tenPhuTung,soLuong,donGia,trangThai) VALUES (N'SC115',N'PT115',N'Thay thế theo kết quả kiểm tra',N'Rotuyn lái',1,650000,N'CHO_THUC_HIEN');
-IF NOT EXISTS (SELECT 1 FROM ChiTietCongViecSuaChua WHERE maPSC=N'SC115' AND stt=1)
- INSERT INTO ChiTietCongViecSuaChua (maPSC,stt,noiDungCongViec,tenKTV,tienCong) VALUES (N'SC115',1,N'Kiểm tra, thay thế và chạy thử',N'Lê Văn Cường',200000);
+IF NOT EXISTS (SELECT 1 FROM ChiTietPhieuSuaChua WHERE maPSC = N'SC115' AND noiDungSC = N'Kiểm tra, thay thế và chạy thử')
+    INSERT INTO ChiTietPhieuSuaChua (maPSC, maPT, noiDungSC, tenPhuTung, soLuong, donGiaPT, maDV, tenDV, donGiaDV, trangThai) VALUES (N'SC115', NULL, N'Kiểm tra, thay thế và chạy thử', NULL, 1, 0, NULL, N'Kiểm tra, thay thế và chạy thử', 200000, N'DA_HOAN_THANH');
 IF NOT EXISTS (SELECT 1 FROM PhieuXuatKho WHERE maPhieuXuat='PX115') BEGIN
 IF NOT EXISTS (SELECT 1 FROM PhieuXuatKho WHERE maPhieuXuat=N'PX115')
  INSERT INTO PhieuXuatKho (maPhieuXuat,maPSC,maNV,ngayXuat,trangThai,lyDoXuat) VALUES (N'PX115',N'SC115',N'NV03',N'2026-10-27T10:00:00',N'Chờ xuất',N'Xuất theo phiếu sửa chữa');
@@ -1139,8 +1144,8 @@ IF NOT EXISTS (SELECT 1 FROM PhieuSuaChua WHERE maPSC=N'SC116')
  INSERT INTO PhieuSuaChua (maPSC,maPTN,maNV,maKH,soVIN,ngayBD,ngayHoanThanhDuKien,trangThai) VALUES (N'SC116',N'TN116',N'NV102',N'KH116',N'VN116A20116000116',N'2026-10-27T09:00:00',N'2026-10-28',N'DANG_SUA');
 IF NOT EXISTS (SELECT 1 FROM ChiTietSuaChua WHERE maPSC=N'SC116' AND maPT=N'PT116')
  INSERT INTO ChiTietSuaChua (maPSC,maPT,noiDungSC,tenPhuTung,soLuong,donGia,trangThai) VALUES (N'SC116',N'PT116',N'Thay thế theo kết quả kiểm tra',N'Gioăng nắp máy',1,450000,N'CHO_THUC_HIEN');
-IF NOT EXISTS (SELECT 1 FROM ChiTietCongViecSuaChua WHERE maPSC=N'SC116' AND stt=1)
- INSERT INTO ChiTietCongViecSuaChua (maPSC,stt,noiDungCongViec,tenKTV,tienCong) VALUES (N'SC116',1,N'Kiểm tra, thay thế và chạy thử',N'Hoàng Đình Kha',200000);
+IF NOT EXISTS (SELECT 1 FROM ChiTietPhieuSuaChua WHERE maPSC = N'SC116' AND noiDungSC = N'Kiểm tra, thay thế và chạy thử')
+    INSERT INTO ChiTietPhieuSuaChua (maPSC, maPT, noiDungSC, tenPhuTung, soLuong, donGiaPT, maDV, tenDV, donGiaDV, trangThai) VALUES (N'SC116', NULL, N'Kiểm tra, thay thế và chạy thử', NULL, 1, 0, NULL, N'Kiểm tra, thay thế và chạy thử', 200000, N'DA_HOAN_THANH');
 IF NOT EXISTS (SELECT 1 FROM PhieuXuatKho WHERE maPhieuXuat='PX116') BEGIN
 IF NOT EXISTS (SELECT 1 FROM PhieuXuatKho WHERE maPhieuXuat=N'PX116')
  INSERT INTO PhieuXuatKho (maPhieuXuat,maPSC,maNV,ngayXuat,trangThai,lyDoXuat) VALUES (N'PX116',N'SC116',N'NV03',N'2026-10-27T10:00:00',N'Chờ xuất',N'Xuất theo phiếu sửa chữa');
@@ -1153,32 +1158,32 @@ IF NOT EXISTS (SELECT 1 FROM PhieuSuaChua WHERE maPSC=N'SC117')
  INSERT INTO PhieuSuaChua (maPSC,maPTN,maNV,maKH,soVIN,ngayBD,ngayHoanThanhDuKien,trangThai) VALUES (N'SC117',N'TN117',N'NV101',N'KH117',N'VN117A20117000117',N'2026-10-27T09:00:00',N'2026-10-28',N'CHO_SUA');
 IF NOT EXISTS (SELECT 1 FROM ChiTietSuaChua WHERE maPSC=N'SC117' AND maPT=N'PT117')
  INSERT INTO ChiTietSuaChua (maPSC,maPT,noiDungSC,tenPhuTung,soLuong,donGia,trangThai) VALUES (N'SC117',N'PT117',N'Thay thế theo kết quả kiểm tra',N'Cảm biến oxy',1,950000,N'CHO_THUC_HIEN');
-IF NOT EXISTS (SELECT 1 FROM ChiTietCongViecSuaChua WHERE maPSC=N'SC117' AND stt=1)
- INSERT INTO ChiTietCongViecSuaChua (maPSC,stt,noiDungCongViec,tenKTV,tienCong) VALUES (N'SC117',1,N'Kiểm tra, thay thế và chạy thử',N'Lê Văn Cường',200000);
+IF NOT EXISTS (SELECT 1 FROM ChiTietPhieuSuaChua WHERE maPSC = N'SC117' AND noiDungSC = N'Kiểm tra, thay thế và chạy thử')
+    INSERT INTO ChiTietPhieuSuaChua (maPSC, maPT, noiDungSC, tenPhuTung, soLuong, donGiaPT, maDV, tenDV, donGiaDV, trangThai) VALUES (N'SC117', NULL, N'Kiểm tra, thay thế và chạy thử', NULL, 1, 0, NULL, N'Kiểm tra, thay thế và chạy thử', 200000, N'DA_HOAN_THANH');
 IF NOT EXISTS (SELECT 1 FROM PhieuTiepNhan WHERE maPTN=N'TN118')
  INSERT INTO PhieuTiepNhan (maPTN,maNV,maKH,soVIN,ngayTN,yeuCauSC,trangThaiXe) VALUES (N'TN118',N'NV01',N'KH118',N'VN118A20118000118',N'2026-10-27T08:00:00',N'Bảo dưỡng định kỳ và kiểm tra an toàn',N'Đã phân công');
 IF NOT EXISTS (SELECT 1 FROM PhieuSuaChua WHERE maPSC=N'SC118')
  INSERT INTO PhieuSuaChua (maPSC,maPTN,maNV,maKH,soVIN,ngayBD,ngayHoanThanhDuKien,trangThai) VALUES (N'SC118',N'TN118',N'NV102',N'KH118',N'VN118A20118000118',N'2026-10-27T09:00:00',N'2026-10-28',N'CHO_SUA');
 IF NOT EXISTS (SELECT 1 FROM ChiTietSuaChua WHERE maPSC=N'SC118' AND maPT=N'PT118')
  INSERT INTO ChiTietSuaChua (maPSC,maPT,noiDungSC,tenPhuTung,soLuong,donGia,trangThai) VALUES (N'SC118',N'PT118',N'Thay thế theo kết quả kiểm tra',N'Bơm nước',1,1250000,N'CHO_THUC_HIEN');
-IF NOT EXISTS (SELECT 1 FROM ChiTietCongViecSuaChua WHERE maPSC=N'SC118' AND stt=1)
- INSERT INTO ChiTietCongViecSuaChua (maPSC,stt,noiDungCongViec,tenKTV,tienCong) VALUES (N'SC118',1,N'Kiểm tra, thay thế và chạy thử',N'Hoàng Đình Kha',200000);
+IF NOT EXISTS (SELECT 1 FROM ChiTietPhieuSuaChua WHERE maPSC = N'SC118' AND noiDungSC = N'Kiểm tra, thay thế và chạy thử')
+    INSERT INTO ChiTietPhieuSuaChua (maPSC, maPT, noiDungSC, tenPhuTung, soLuong, donGiaPT, maDV, tenDV, donGiaDV, trangThai) VALUES (N'SC118', NULL, N'Kiểm tra, thay thế và chạy thử', NULL, 1, 0, NULL, N'Kiểm tra, thay thế và chạy thử', 200000, N'DA_HOAN_THANH');
 IF NOT EXISTS (SELECT 1 FROM PhieuTiepNhan WHERE maPTN=N'TN119')
  INSERT INTO PhieuTiepNhan (maPTN,maNV,maKH,soVIN,ngayTN,yeuCauSC,trangThaiXe) VALUES (N'TN119',N'NV01',N'KH119',N'VN119A20119000119',N'2026-10-27T08:00:00',N'Bảo dưỡng định kỳ và kiểm tra an toàn',N'Đang sửa');
 IF NOT EXISTS (SELECT 1 FROM PhieuSuaChua WHERE maPSC=N'SC119')
  INSERT INTO PhieuSuaChua (maPSC,maPTN,maNV,maKH,soVIN,ngayBD,ngayHoanThanhDuKien,trangThai) VALUES (N'SC119',N'TN119',N'NV101',N'KH119',N'VN119A20119000119',N'2026-10-27T09:00:00',N'2026-10-28',N'DANG_SUA');
 IF NOT EXISTS (SELECT 1 FROM ChiTietSuaChua WHERE maPSC=N'SC119' AND maPT=N'PT119')
  INSERT INTO ChiTietSuaChua (maPSC,maPT,noiDungSC,tenPhuTung,soLuong,donGia,trangThai) VALUES (N'SC119',N'PT119',N'Thay thế theo kết quả kiểm tra',N'Lọc nhiên liệu',1,380000,N'CHO_THUC_HIEN');
-IF NOT EXISTS (SELECT 1 FROM ChiTietCongViecSuaChua WHERE maPSC=N'SC119' AND stt=1)
- INSERT INTO ChiTietCongViecSuaChua (maPSC,stt,noiDungCongViec,tenKTV,tienCong) VALUES (N'SC119',1,N'Kiểm tra, thay thế và chạy thử',N'Lê Văn Cường',200000);
+IF NOT EXISTS (SELECT 1 FROM ChiTietPhieuSuaChua WHERE maPSC = N'SC119' AND noiDungSC = N'Kiểm tra, thay thế và chạy thử')
+    INSERT INTO ChiTietPhieuSuaChua (maPSC, maPT, noiDungSC, tenPhuTung, soLuong, donGiaPT, maDV, tenDV, donGiaDV, trangThai) VALUES (N'SC119', NULL, N'Kiểm tra, thay thế và chạy thử', NULL, 1, 0, NULL, N'Kiểm tra, thay thế và chạy thử', 200000, N'DA_HOAN_THANH');
 IF NOT EXISTS (SELECT 1 FROM PhieuTiepNhan WHERE maPTN=N'TN120')
  INSERT INTO PhieuTiepNhan (maPTN,maNV,maKH,soVIN,ngayTN,yeuCauSC,trangThaiXe) VALUES (N'TN120',N'NV01',N'KH120',N'VN120A20120000120',N'2026-10-27T08:00:00',N'Bảo dưỡng định kỳ và kiểm tra an toàn',N'Chờ phụ tùng');
 IF NOT EXISTS (SELECT 1 FROM PhieuSuaChua WHERE maPSC=N'SC120')
  INSERT INTO PhieuSuaChua (maPSC,maPTN,maNV,maKH,soVIN,ngayBD,ngayHoanThanhDuKien,trangThai) VALUES (N'SC120',N'TN120',N'NV102',N'KH120',N'VN120A20120000120',N'2026-10-27T09:00:00',N'2026-10-28',N'DANG_SUA');
 IF NOT EXISTS (SELECT 1 FROM ChiTietSuaChua WHERE maPSC=N'SC120' AND maPT=N'PT120')
  INSERT INTO ChiTietSuaChua (maPSC,maPT,noiDungSC,tenPhuTung,soLuong,donGia,trangThai) VALUES (N'SC120',N'PT120',N'Thay thế theo kết quả kiểm tra',N'Dung dịch vệ sinh kim phun',1,180000,N'CHO_THUC_HIEN');
-IF NOT EXISTS (SELECT 1 FROM ChiTietCongViecSuaChua WHERE maPSC=N'SC120' AND stt=1)
- INSERT INTO ChiTietCongViecSuaChua (maPSC,stt,noiDungCongViec,tenKTV,tienCong) VALUES (N'SC120',1,N'Kiểm tra, thay thế và chạy thử',N'Hoàng Đình Kha',200000);
+IF NOT EXISTS (SELECT 1 FROM ChiTietPhieuSuaChua WHERE maPSC = N'SC120' AND noiDungSC = N'Kiểm tra, thay thế và chạy thử')
+    INSERT INTO ChiTietPhieuSuaChua (maPSC, maPT, noiDungSC, tenPhuTung, soLuong, donGiaPT, maDV, tenDV, donGiaDV, trangThai) VALUES (N'SC120', NULL, N'Kiểm tra, thay thế và chạy thử', NULL, 1, 0, NULL, N'Kiểm tra, thay thế và chạy thử', 200000, N'DA_HOAN_THANH');
 IF NOT EXISTS (SELECT 1 FROM PhieuNhapKho WHERE maPhieuNhap=N'PN103')
  INSERT INTO PhieuNhapKho (maPhieuNhap,maNCC,maNV,ngayNhap,trangThai,ngayDuKienGiao,ghiChu) VALUES (N'PN103',N'NCC102',N'NV03',N'2026-10-27',N'CHO_NHAP',N'2026-10-30',N'Đặt hàng, chưa cộng tồn kho');
 IF NOT EXISTS (SELECT 1 FROM ChiTietPhieuNhapKho WHERE maPhieuNhap=N'PN103' AND maPT=N'PT101')
@@ -1246,8 +1251,8 @@ IF NOT EXISTS (SELECT 1 FROM PhieuSuaChua WHERE maPSC = 'SC301')
   INSERT INTO PhieuSuaChua (maPSC, maPTN, maNV, maKH, soVIN, ngayBD, ngayHoanThanhDuKien, trangThai) VALUES ('SC301', 'TN301', 'NV02', 'KH001', 'VN001A12345000001', '2026-01-10T09:00:00', '2026-01-10', 'HOAN_THANH');
 IF NOT EXISTS (SELECT 1 FROM HoaDon WHERE maHD = 'HD301')
   INSERT INTO HoaDon (maHD, maKH, maNV, ngayLap, hinhThucThanhToan, tienDichVu, tienPhuTung, giamGia, ghiChu, trangThai) VALUES ('HD301', 'KH001', 'NV05', '2026-01-10', 'CHUYEN_KHOAN', 1800000, 4650000, 0, N'Bảo dưỡng 40.000km và thay ắc quy', 'DA_THANH_TOAN');
-IF NOT EXISTS (SELECT 1 FROM ChiTietDichVuHoaDon WHERE maHD = 'HD301')
-  INSERT INTO ChiTietDichVuHoaDon (maHD, stt, tenDichVu, donViTinh, soLuong, donGia) VALUES ('HD301', 1, N'Bảo dưỡng 40.000km và thay ắc quy', N'Gói', 1, 1800000);
+IF NOT EXISTS (SELECT 1 FROM DichVu WHERE maDV = 'DV014')
+    INSERT INTO DichVu (maDV, tenDV, moTa, donGia, soLanThucHien) VALUES ('DV014', N'Bảo dưỡng 40.000km và thay ắc quy', N'Dịch vụ sửa chữa / bảo dưỡng', 1800000, 1);
 IF NOT EXISTS (SELECT 1 FROM ChiTietHoaDon WHERE maHD = 'HD301')
   INSERT INTO ChiTietHoaDon (maHD, maPT, tenPhuTung, donViTinh, soLuong, donGia) VALUES ('HD301', 'PT101', N'Vật tư linh kiện thay thế (Bảo dưỡng 40.000km và thay ắc quy)', N'Bộ', 1, 4650000);
 
@@ -1257,8 +1262,8 @@ IF NOT EXISTS (SELECT 1 FROM PhieuSuaChua WHERE maPSC = 'SC302')
   INSERT INTO PhieuSuaChua (maPSC, maPTN, maNV, maKH, soVIN, ngayBD, ngayHoanThanhDuKien, trangThai) VALUES ('SC302', 'TN302', 'NV101', 'KH101', 'VN101A20101000101', '2026-01-18T09:00:00', '2026-01-18', 'HOAN_THANH');
 IF NOT EXISTS (SELECT 1 FROM HoaDon WHERE maHD = 'HD302')
   INSERT INTO HoaDon (maHD, maKH, maNV, ngayLap, hinhThucThanhToan, tienDichVu, tienPhuTung, giamGia, ghiChu, trangThai) VALUES ('HD302', 'KH101', 'NV05', '2026-01-18', 'TIEN_MAT', 2500000, 7450000, 0, N'Đại tu hệ thống gầm và thay lốp', 'DA_THANH_TOAN');
-IF NOT EXISTS (SELECT 1 FROM ChiTietDichVuHoaDon WHERE maHD = 'HD302')
-  INSERT INTO ChiTietDichVuHoaDon (maHD, stt, tenDichVu, donViTinh, soLuong, donGia) VALUES ('HD302', 1, N'Đại tu hệ thống gầm và thay lốp', N'Gói', 1, 2500000);
+IF NOT EXISTS (SELECT 1 FROM DichVu WHERE maDV = 'DV015')
+    INSERT INTO DichVu (maDV, tenDV, moTa, donGia, soLanThucHien) VALUES ('DV015', N'Đại tu hệ thống gầm và thay lốp', N'Dịch vụ sửa chữa / bảo dưỡng', 2500000, 1);
 IF NOT EXISTS (SELECT 1 FROM ChiTietHoaDon WHERE maHD = 'HD302')
   INSERT INTO ChiTietHoaDon (maHD, maPT, tenPhuTung, donViTinh, soLuong, donGia) VALUES ('HD302', 'PT101', N'Vật tư linh kiện thay thế (Đại tu hệ thống gầm và thay lốp)', N'Bộ', 1, 7450000);
 
@@ -1268,8 +1273,8 @@ IF NOT EXISTS (SELECT 1 FROM PhieuSuaChua WHERE maPSC = 'SC303')
   INSERT INTO PhieuSuaChua (maPSC, maPTN, maNV, maKH, soVIN, ngayBD, ngayHoanThanhDuKien, trangThai) VALUES ('SC303', 'TN303', 'NV102', 'KH102', 'VN102A20102000102', '2026-01-25T09:00:00', '2026-01-25', 'HOAN_THANH');
 IF NOT EXISTS (SELECT 1 FROM HoaDon WHERE maHD = 'HD303')
   INSERT INTO HoaDon (maHD, maKH, maNV, ngayLap, hinhThucThanhToan, tienDichVu, tienPhuTung, giamGia, ghiChu, trangThai) VALUES ('HD303', 'KH102', 'NV05', '2026-01-25', 'THE_POS', 800000, 2300000, 0, N'Bảo dưỡng định kỳ cấp 2', 'DA_THANH_TOAN');
-IF NOT EXISTS (SELECT 1 FROM ChiTietDichVuHoaDon WHERE maHD = 'HD303')
-  INSERT INTO ChiTietDichVuHoaDon (maHD, stt, tenDichVu, donViTinh, soLuong, donGia) VALUES ('HD303', 1, N'Bảo dưỡng định kỳ cấp 2', N'Gói', 1, 800000);
+IF NOT EXISTS (SELECT 1 FROM DichVu WHERE maDV = 'DV016')
+    INSERT INTO DichVu (maDV, tenDV, moTa, donGia, soLanThucHien) VALUES ('DV016', N'Bảo dưỡng định kỳ cấp 2', N'Dịch vụ sửa chữa / bảo dưỡng', 800000, 1);
 IF NOT EXISTS (SELECT 1 FROM ChiTietHoaDon WHERE maHD = 'HD303')
   INSERT INTO ChiTietHoaDon (maHD, maPT, tenPhuTung, donViTinh, soLuong, donGia) VALUES ('HD303', 'PT101', N'Vật tư linh kiện thay thế (Bảo dưỡng định kỳ cấp 2)', N'Bộ', 1, 2300000);
 
@@ -1279,8 +1284,8 @@ IF NOT EXISTS (SELECT 1 FROM PhieuSuaChua WHERE maPSC = 'SC304')
   INSERT INTO PhieuSuaChua (maPSC, maPTN, maNV, maKH, soVIN, ngayBD, ngayHoanThanhDuKien, trangThai) VALUES ('SC304', 'TN304', 'NV02', 'KH002', 'VN002A67890000002', '2026-02-12T09:00:00', '2026-02-12', 'HOAN_THANH');
 IF NOT EXISTS (SELECT 1 FROM HoaDon WHERE maHD = 'HD304')
   INSERT INTO HoaDon (maHD, maKH, maNV, ngayLap, hinhThucThanhToan, tienDichVu, tienPhuTung, giamGia, ghiChu, trangThai) VALUES ('HD304', 'KH002', 'NV05', '2026-02-12', 'TIEN_MAT', 1200000, 3850000, 0, N'Bảo dưỡng phanh và thay má phanh', 'DA_THANH_TOAN');
-IF NOT EXISTS (SELECT 1 FROM ChiTietDichVuHoaDon WHERE maHD = 'HD304')
-  INSERT INTO ChiTietDichVuHoaDon (maHD, stt, tenDichVu, donViTinh, soLuong, donGia) VALUES ('HD304', 1, N'Bảo dưỡng phanh và thay má phanh', N'Gói', 1, 1200000);
+IF NOT EXISTS (SELECT 1 FROM DichVu WHERE maDV = 'DV017')
+    INSERT INTO DichVu (maDV, tenDV, moTa, donGia, soLanThucHien) VALUES ('DV017', N'Bảo dưỡng phanh và thay má phanh', N'Dịch vụ sửa chữa / bảo dưỡng', 1200000, 1);
 IF NOT EXISTS (SELECT 1 FROM ChiTietHoaDon WHERE maHD = 'HD304')
   INSERT INTO ChiTietHoaDon (maHD, maPT, tenPhuTung, donViTinh, soLuong, donGia) VALUES ('HD304', 'PT101', N'Vật tư linh kiện thay thế (Bảo dưỡng phanh và thay má phanh)', N'Bộ', 1, 3850000);
 
@@ -1290,8 +1295,8 @@ IF NOT EXISTS (SELECT 1 FROM PhieuSuaChua WHERE maPSC = 'SC305')
   INSERT INTO PhieuSuaChua (maPSC, maPTN, maNV, maKH, soVIN, ngayBD, ngayHoanThanhDuKien, trangThai) VALUES ('SC305', 'TN305', 'NV101', 'KH107', 'VN107A20107000107', '2026-02-20T09:00:00', '2026-02-20', 'HOAN_THANH');
 IF NOT EXISTS (SELECT 1 FROM HoaDon WHERE maHD = 'HD305')
   INSERT INTO HoaDon (maHD, maKH, maNV, ngayLap, hinhThucThanhToan, tienDichVu, tienPhuTung, giamGia, ghiChu, trangThai) VALUES ('HD305', 'KH107', 'NV05', '2026-02-20', 'CHUYEN_KHOAN', 2400000, 6250000, 0, N'Bảo dưỡng lớn hệ thống điều hòa và làm mát', 'DA_THANH_TOAN');
-IF NOT EXISTS (SELECT 1 FROM ChiTietDichVuHoaDon WHERE maHD = 'HD305')
-  INSERT INTO ChiTietDichVuHoaDon (maHD, stt, tenDichVu, donViTinh, soLuong, donGia) VALUES ('HD305', 1, N'Bảo dưỡng lớn hệ thống điều hòa và làm mát', N'Gói', 1, 2400000);
+IF NOT EXISTS (SELECT 1 FROM DichVu WHERE maDV = 'DV018')
+    INSERT INTO DichVu (maDV, tenDV, moTa, donGia, soLanThucHien) VALUES ('DV018', N'Bảo dưỡng lớn hệ thống điều hòa và làm mát', N'Dịch vụ sửa chữa / bảo dưỡng', 2400000, 1);
 IF NOT EXISTS (SELECT 1 FROM ChiTietHoaDon WHERE maHD = 'HD305')
   INSERT INTO ChiTietHoaDon (maHD, maPT, tenPhuTung, donViTinh, soLuong, donGia) VALUES ('HD305', 'PT101', N'Vật tư linh kiện thay thế (Bảo dưỡng lớn hệ thống điều hòa và làm mát)', N'Bộ', 1, 6250000);
 
@@ -1301,8 +1306,8 @@ IF NOT EXISTS (SELECT 1 FROM PhieuSuaChua WHERE maPSC = 'SC306')
   INSERT INTO PhieuSuaChua (maPSC, maPTN, maNV, maKH, soVIN, ngayBD, ngayHoanThanhDuKien, trangThai) VALUES ('SC306', 'TN306', 'NV102', 'KH103', 'VN103A20103000103', '2026-02-26T09:00:00', '2026-02-26', 'HOAN_THANH');
 IF NOT EXISTS (SELECT 1 FROM HoaDon WHERE maHD = 'HD306')
   INSERT INTO HoaDon (maHD, maKH, maNV, ngayLap, hinhThucThanhToan, tienDichVu, tienPhuTung, giamGia, ghiChu, trangThai) VALUES ('HD306', 'KH103', 'NV05', '2026-02-26', 'CHUYEN_KHOAN', 1500000, 2000000, 0, N'Thay lọc nhớt, vệ sinh buồng đốt', 'DA_THANH_TOAN');
-IF NOT EXISTS (SELECT 1 FROM ChiTietDichVuHoaDon WHERE maHD = 'HD306')
-  INSERT INTO ChiTietDichVuHoaDon (maHD, stt, tenDichVu, donViTinh, soLuong, donGia) VALUES ('HD306', 1, N'Thay lọc nhớt, vệ sinh buồng đốt', N'Gói', 1, 1500000);
+IF NOT EXISTS (SELECT 1 FROM DichVu WHERE maDV = 'DV019')
+    INSERT INTO DichVu (maDV, tenDV, moTa, donGia, soLanThucHien) VALUES ('DV019', N'Thay lọc nhớt, vệ sinh buồng đốt', N'Dịch vụ sửa chữa / bảo dưỡng', 1500000, 1);
 IF NOT EXISTS (SELECT 1 FROM ChiTietHoaDon WHERE maHD = 'HD306')
   INSERT INTO ChiTietHoaDon (maHD, maPT, tenPhuTung, donViTinh, soLuong, donGia) VALUES ('HD306', 'PT101', N'Vật tư linh kiện thay thế (Thay lọc nhớt, vệ sinh buồng đốt)', N'Bộ', 1, 2000000);
 
@@ -1312,8 +1317,8 @@ IF NOT EXISTS (SELECT 1 FROM PhieuSuaChua WHERE maPSC = 'SC307')
   INSERT INTO PhieuSuaChua (maPSC, maPTN, maNV, maKH, soVIN, ngayBD, ngayHoanThanhDuKien, trangThai) VALUES ('SC307', 'TN307', 'NV101', 'KH112', 'VN112A20112000112', '2026-03-15T09:00:00', '2026-03-15', 'HOAN_THANH');
 IF NOT EXISTS (SELECT 1 FROM HoaDon WHERE maHD = 'HD307')
   INSERT INTO HoaDon (maHD, maKH, maNV, ngayLap, hinhThucThanhToan, tienDichVu, tienPhuTung, giamGia, ghiChu, trangThai) VALUES ('HD307', 'KH112', 'NV05', '2026-03-15', 'THE_POS', 2800000, 8400000, 0, N'Thay giảm xóc và cân chỉnh góc đặt bánh xe', 'DA_THANH_TOAN');
-IF NOT EXISTS (SELECT 1 FROM ChiTietDichVuHoaDon WHERE maHD = 'HD307')
-  INSERT INTO ChiTietDichVuHoaDon (maHD, stt, tenDichVu, donViTinh, soLuong, donGia) VALUES ('HD307', 1, N'Thay giảm xóc và cân chỉnh góc đặt bánh xe', N'Gói', 1, 2800000);
+IF NOT EXISTS (SELECT 1 FROM DichVu WHERE maDV = 'DV020')
+    INSERT INTO DichVu (maDV, tenDV, moTa, donGia, soLanThucHien) VALUES ('DV020', N'Thay giảm xóc và cân chỉnh góc đặt bánh xe', N'Dịch vụ sửa chữa / bảo dưỡng', 2800000, 1);
 IF NOT EXISTS (SELECT 1 FROM ChiTietHoaDon WHERE maHD = 'HD307')
   INSERT INTO ChiTietHoaDon (maHD, maPT, tenPhuTung, donViTinh, soLuong, donGia) VALUES ('HD307', 'PT101', N'Vật tư linh kiện thay thế (Thay giảm xóc và cân chỉnh góc đặt bánh xe)', N'Bộ', 1, 8400000);
 
@@ -1323,8 +1328,8 @@ IF NOT EXISTS (SELECT 1 FROM PhieuSuaChua WHERE maPSC = 'SC308')
   INSERT INTO PhieuSuaChua (maPSC, maPTN, maNV, maKH, soVIN, ngayBD, ngayHoanThanhDuKien, trangThai) VALUES ('SC308', 'TN308', 'NV102', 'KH120', 'VN120A20120000120', '2026-03-24T09:00:00', '2026-03-24', 'HOAN_THANH');
 IF NOT EXISTS (SELECT 1 FROM HoaDon WHERE maHD = 'HD308')
   INSERT INTO HoaDon (maHD, maKH, maNV, ngayLap, hinhThucThanhToan, tienDichVu, tienPhuTung, giamGia, ghiChu, trangThai) VALUES ('HD308', 'KH120', 'NV05', '2026-03-24', 'CHUYEN_KHOAN', 3200000, 8150000, 0, N'Bảo dưỡng cấp lớn 80.000km', 'DA_THANH_TOAN');
-IF NOT EXISTS (SELECT 1 FROM ChiTietDichVuHoaDon WHERE maHD = 'HD308')
-  INSERT INTO ChiTietDichVuHoaDon (maHD, stt, tenDichVu, donViTinh, soLuong, donGia) VALUES ('HD308', 1, N'Bảo dưỡng cấp lớn 80.000km', N'Gói', 1, 3200000);
+IF NOT EXISTS (SELECT 1 FROM DichVu WHERE maDV = 'DV021')
+    INSERT INTO DichVu (maDV, tenDV, moTa, donGia, soLanThucHien) VALUES ('DV021', N'Bảo dưỡng cấp lớn 80.000km', N'Dịch vụ sửa chữa / bảo dưỡng', 3200000, 1);
 IF NOT EXISTS (SELECT 1 FROM ChiTietHoaDon WHERE maHD = 'HD308')
   INSERT INTO ChiTietHoaDon (maHD, maPT, tenPhuTung, donViTinh, soLuong, donGia) VALUES ('HD308', 'PT101', N'Vật tư linh kiện thay thế (Bảo dưỡng cấp lớn 80.000km)', N'Bộ', 1, 8150000);
 
@@ -1334,8 +1339,8 @@ IF NOT EXISTS (SELECT 1 FROM PhieuSuaChua WHERE maPSC = 'SC309')
   INSERT INTO PhieuSuaChua (maPSC, maPTN, maNV, maKH, soVIN, ngayBD, ngayHoanThanhDuKien, trangThai) VALUES ('SC309', 'TN309', 'NV02', 'KH101', 'VN101A20101000101', '2026-04-08T09:00:00', '2026-04-08', 'HOAN_THANH');
 IF NOT EXISTS (SELECT 1 FROM HoaDon WHERE maHD = 'HD309')
   INSERT INTO HoaDon (maHD, maKH, maNV, ngayLap, hinhThucThanhToan, tienDichVu, tienPhuTung, giamGia, ghiChu, trangThai) VALUES ('HD309', 'KH101', 'NV05', '2026-04-08', 'TIEN_MAT', 1900000, 4800000, 0, N'Bảo dưỡng tổng thể đón hè', 'DA_THANH_TOAN');
-IF NOT EXISTS (SELECT 1 FROM ChiTietDichVuHoaDon WHERE maHD = 'HD309')
-  INSERT INTO ChiTietDichVuHoaDon (maHD, stt, tenDichVu, donViTinh, soLuong, donGia) VALUES ('HD309', 1, N'Bảo dưỡng tổng thể đón hè', N'Gói', 1, 1900000);
+IF NOT EXISTS (SELECT 1 FROM DichVu WHERE maDV = 'DV022')
+    INSERT INTO DichVu (maDV, tenDV, moTa, donGia, soLanThucHien) VALUES ('DV022', N'Bảo dưỡng tổng thể đón hè', N'Dịch vụ sửa chữa / bảo dưỡng', 1900000, 1);
 IF NOT EXISTS (SELECT 1 FROM ChiTietHoaDon WHERE maHD = 'HD309')
   INSERT INTO ChiTietHoaDon (maHD, maPT, tenPhuTung, donViTinh, soLuong, donGia) VALUES ('HD309', 'PT101', N'Vật tư linh kiện thay thế (Bảo dưỡng tổng thể đón hè)', N'Bộ', 1, 4800000);
 
@@ -1345,8 +1350,8 @@ IF NOT EXISTS (SELECT 1 FROM PhieuSuaChua WHERE maPSC = 'SC310')
   INSERT INTO PhieuSuaChua (maPSC, maPTN, maNV, maKH, soVIN, ngayBD, ngayHoanThanhDuKien, trangThai) VALUES ('SC310', 'TN310', 'NV101', 'KH104', 'VN104A20104000104', '2026-04-14T09:00:00', '2026-04-14', 'HOAN_THANH');
 IF NOT EXISTS (SELECT 1 FROM HoaDon WHERE maHD = 'HD310')
   INSERT INTO HoaDon (maHD, maKH, maNV, ngayLap, hinhThucThanhToan, tienDichVu, tienPhuTung, giamGia, ghiChu, trangThai) VALUES ('HD310', 'KH104', 'NV05', '2026-04-14', 'CHUYEN_KHOAN', 2100000, 5200000, 0, N'Kiểm tra điện lạnh và thay lốc điều hòa', 'DA_THANH_TOAN');
-IF NOT EXISTS (SELECT 1 FROM ChiTietDichVuHoaDon WHERE maHD = 'HD310')
-  INSERT INTO ChiTietDichVuHoaDon (maHD, stt, tenDichVu, donViTinh, soLuong, donGia) VALUES ('HD310', 1, N'Kiểm tra điện lạnh và thay lốc điều hòa', N'Gói', 1, 2100000);
+IF NOT EXISTS (SELECT 1 FROM DichVu WHERE maDV = 'DV023')
+    INSERT INTO DichVu (maDV, tenDV, moTa, donGia, soLanThucHien) VALUES ('DV023', N'Kiểm tra điện lạnh và thay lốc điều hòa', N'Dịch vụ sửa chữa / bảo dưỡng', 2100000, 1);
 IF NOT EXISTS (SELECT 1 FROM ChiTietHoaDon WHERE maHD = 'HD310')
   INSERT INTO ChiTietHoaDon (maHD, maPT, tenPhuTung, donViTinh, soLuong, donGia) VALUES ('HD310', 'PT101', N'Vật tư linh kiện thay thế (Kiểm tra điện lạnh và thay lốc điều hòa)', N'Bộ', 1, 5200000);
 
@@ -1356,8 +1361,8 @@ IF NOT EXISTS (SELECT 1 FROM PhieuSuaChua WHERE maPSC = 'SC311')
   INSERT INTO PhieuSuaChua (maPSC, maPTN, maNV, maKH, soVIN, ngayBD, ngayHoanThanhDuKien, trangThai) VALUES ('SC311', 'TN311', 'NV102', 'KH105', 'VN105A20105000105', '2026-04-20T09:00:00', '2026-04-20', 'HOAN_THANH');
 IF NOT EXISTS (SELECT 1 FROM HoaDon WHERE maHD = 'HD311')
   INSERT INTO HoaDon (maHD, maKH, maNV, ngayLap, hinhThucThanhToan, tienDichVu, tienPhuTung, giamGia, ghiChu, trangThai) VALUES ('HD311', 'KH105', 'NV05', '2026-04-20', 'THE_POS', 1600000, 3900000, 0, N'Bảo dưỡng phanh và thay dầu phanh', 'DA_THANH_TOAN');
-IF NOT EXISTS (SELECT 1 FROM ChiTietDichVuHoaDon WHERE maHD = 'HD311')
-  INSERT INTO ChiTietDichVuHoaDon (maHD, stt, tenDichVu, donViTinh, soLuong, donGia) VALUES ('HD311', 1, N'Bảo dưỡng phanh và thay dầu phanh', N'Gói', 1, 1600000);
+IF NOT EXISTS (SELECT 1 FROM DichVu WHERE maDV = 'DV024')
+    INSERT INTO DichVu (maDV, tenDV, moTa, donGia, soLanThucHien) VALUES ('DV024', N'Bảo dưỡng phanh và thay dầu phanh', N'Dịch vụ sửa chữa / bảo dưỡng', 1600000, 1);
 IF NOT EXISTS (SELECT 1 FROM ChiTietHoaDon WHERE maHD = 'HD311')
   INSERT INTO ChiTietHoaDon (maHD, maPT, tenPhuTung, donViTinh, soLuong, donGia) VALUES ('HD311', 'PT101', N'Vật tư linh kiện thay thế (Bảo dưỡng phanh và thay dầu phanh)', N'Bộ', 1, 3900000);
 
@@ -1367,8 +1372,8 @@ IF NOT EXISTS (SELECT 1 FROM PhieuSuaChua WHERE maPSC = 'SC312')
   INSERT INTO PhieuSuaChua (maPSC, maPTN, maNV, maKH, soVIN, ngayBD, ngayHoanThanhDuKien, trangThai) VALUES ('SC312', 'TN312', 'NV02', 'KH106', 'VN106A20106000106', '2026-04-28T09:00:00', '2026-04-28', 'HOAN_THANH');
 IF NOT EXISTS (SELECT 1 FROM HoaDon WHERE maHD = 'HD312')
   INSERT INTO HoaDon (maHD, maKH, maNV, ngayLap, hinhThucThanhToan, tienDichVu, tienPhuTung, giamGia, ghiChu, trangThai) VALUES ('HD312', 'KH106', 'NV05', '2026-04-28', 'TIEN_MAT', 2200000, 5100000, 0, N'Bảo dưỡng gầm và kiểm tra thước lái', 'DA_THANH_TOAN');
-IF NOT EXISTS (SELECT 1 FROM ChiTietDichVuHoaDon WHERE maHD = 'HD312')
-  INSERT INTO ChiTietDichVuHoaDon (maHD, stt, tenDichVu, donViTinh, soLuong, donGia) VALUES ('HD312', 1, N'Bảo dưỡng gầm và kiểm tra thước lái', N'Gói', 1, 2200000);
+IF NOT EXISTS (SELECT 1 FROM DichVu WHERE maDV = 'DV025')
+    INSERT INTO DichVu (maDV, tenDV, moTa, donGia, soLanThucHien) VALUES ('DV025', N'Bảo dưỡng gầm và kiểm tra thước lái', N'Dịch vụ sửa chữa / bảo dưỡng', 2200000, 1);
 IF NOT EXISTS (SELECT 1 FROM ChiTietHoaDon WHERE maHD = 'HD312')
   INSERT INTO ChiTietHoaDon (maHD, maPT, tenPhuTung, donViTinh, soLuong, donGia) VALUES ('HD312', 'PT101', N'Vật tư linh kiện thay thế (Bảo dưỡng gầm và kiểm tra thước lái)', N'Bộ', 1, 5100000);
 
@@ -1378,8 +1383,8 @@ IF NOT EXISTS (SELECT 1 FROM PhieuSuaChua WHERE maPSC = 'SC313')
   INSERT INTO PhieuSuaChua (maPSC, maPTN, maNV, maKH, soVIN, ngayBD, ngayHoanThanhDuKien, trangThai) VALUES ('SC313', 'TN313', 'NV101', 'KH107', 'VN107A20107000107', '2026-05-06T09:00:00', '2026-05-06', 'HOAN_THANH');
 IF NOT EXISTS (SELECT 1 FROM HoaDon WHERE maHD = 'HD313')
   INSERT INTO HoaDon (maHD, maKH, maNV, ngayLap, hinhThucThanhToan, tienDichVu, tienPhuTung, giamGia, ghiChu, trangThai) VALUES ('HD313', 'KH107', 'NV05', '2026-05-06', 'CHUYEN_KHOAN', 2500000, 6200000, 0, N'Bảo dưỡng động cơ và vệ sinh kim phun', 'DA_THANH_TOAN');
-IF NOT EXISTS (SELECT 1 FROM ChiTietDichVuHoaDon WHERE maHD = 'HD313')
-  INSERT INTO ChiTietDichVuHoaDon (maHD, stt, tenDichVu, donViTinh, soLuong, donGia) VALUES ('HD313', 1, N'Bảo dưỡng động cơ và vệ sinh kim phun', N'Gói', 1, 2500000);
+IF NOT EXISTS (SELECT 1 FROM DichVu WHERE maDV = 'DV026')
+    INSERT INTO DichVu (maDV, tenDV, moTa, donGia, soLanThucHien) VALUES ('DV026', N'Bảo dưỡng động cơ và vệ sinh kim phun', N'Dịch vụ sửa chữa / bảo dưỡng', 2500000, 1);
 IF NOT EXISTS (SELECT 1 FROM ChiTietHoaDon WHERE maHD = 'HD313')
   INSERT INTO ChiTietHoaDon (maHD, maPT, tenPhuTung, donViTinh, soLuong, donGia) VALUES ('HD313', 'PT101', N'Vật tư linh kiện thay thế (Bảo dưỡng động cơ và vệ sinh kim phun)', N'Bộ', 1, 6200000);
 
@@ -1389,8 +1394,8 @@ IF NOT EXISTS (SELECT 1 FROM PhieuSuaChua WHERE maPSC = 'SC314')
   INSERT INTO PhieuSuaChua (maPSC, maPTN, maNV, maKH, soVIN, ngayBD, ngayHoanThanhDuKien, trangThai) VALUES ('SC314', 'TN314', 'NV102', 'KH108', 'VN108A20108000108', '2026-05-12T09:00:00', '2026-05-12', 'HOAN_THANH');
 IF NOT EXISTS (SELECT 1 FROM HoaDon WHERE maHD = 'HD314')
   INSERT INTO HoaDon (maHD, maKH, maNV, ngayLap, hinhThucThanhToan, tienDichVu, tienPhuTung, giamGia, ghiChu, trangThai) VALUES ('HD314', 'KH108', 'NV05', '2026-05-12', 'TIEN_MAT', 1800000, 4200000, 0, N'Bảo dưỡng định kỳ 20.000km', 'DA_THANH_TOAN');
-IF NOT EXISTS (SELECT 1 FROM ChiTietDichVuHoaDon WHERE maHD = 'HD314')
-  INSERT INTO ChiTietDichVuHoaDon (maHD, stt, tenDichVu, donViTinh, soLuong, donGia) VALUES ('HD314', 1, N'Bảo dưỡng định kỳ 20.000km', N'Gói', 1, 1800000);
+IF NOT EXISTS (SELECT 1 FROM DichVu WHERE maDV = 'DV027')
+    INSERT INTO DichVu (maDV, tenDV, moTa, donGia, soLanThucHien) VALUES ('DV027', N'Bảo dưỡng định kỳ 20.000km', N'Dịch vụ sửa chữa / bảo dưỡng', 1800000, 1);
 IF NOT EXISTS (SELECT 1 FROM ChiTietHoaDon WHERE maHD = 'HD314')
   INSERT INTO ChiTietHoaDon (maHD, maPT, tenPhuTung, donViTinh, soLuong, donGia) VALUES ('HD314', 'PT101', N'Vật tư linh kiện thay thế (Bảo dưỡng định kỳ 20.000km)', N'Bộ', 1, 4200000);
 
@@ -1400,8 +1405,8 @@ IF NOT EXISTS (SELECT 1 FROM PhieuSuaChua WHERE maPSC = 'SC315')
   INSERT INTO PhieuSuaChua (maPSC, maPTN, maNV, maKH, soVIN, ngayBD, ngayHoanThanhDuKien, trangThai) VALUES ('SC315', 'TN315', 'NV02', 'KH109', 'VN109A20109000109', '2026-05-19T09:00:00', '2026-05-19', 'HOAN_THANH');
 IF NOT EXISTS (SELECT 1 FROM HoaDon WHERE maHD = 'HD315')
   INSERT INTO HoaDon (maHD, maKH, maNV, ngayLap, hinhThucThanhToan, tienDichVu, tienPhuTung, giamGia, ghiChu, trangThai) VALUES ('HD315', 'KH109', 'NV05', '2026-05-19', 'THE_POS', 1400000, 3600000, 0, N'Thay dầu máy và lọc gió', 'DA_THANH_TOAN');
-IF NOT EXISTS (SELECT 1 FROM ChiTietDichVuHoaDon WHERE maHD = 'HD315')
-  INSERT INTO ChiTietDichVuHoaDon (maHD, stt, tenDichVu, donViTinh, soLuong, donGia) VALUES ('HD315', 1, N'Thay dầu máy và lọc gió', N'Gói', 1, 1400000);
+IF NOT EXISTS (SELECT 1 FROM DichVu WHERE maDV = 'DV028')
+    INSERT INTO DichVu (maDV, tenDV, moTa, donGia, soLanThucHien) VALUES ('DV028', N'Thay dầu máy và lọc gió', N'Dịch vụ sửa chữa / bảo dưỡng', 1400000, 1);
 IF NOT EXISTS (SELECT 1 FROM ChiTietHoaDon WHERE maHD = 'HD315')
   INSERT INTO ChiTietHoaDon (maHD, maPT, tenPhuTung, donViTinh, soLuong, donGia) VALUES ('HD315', 'PT101', N'Vật tư linh kiện thay thế (Thay dầu máy và lọc gió)', N'Bộ', 1, 3600000);
 
@@ -1411,8 +1416,8 @@ IF NOT EXISTS (SELECT 1 FROM PhieuSuaChua WHERE maPSC = 'SC316')
   INSERT INTO PhieuSuaChua (maPSC, maPTN, maNV, maKH, soVIN, ngayBD, ngayHoanThanhDuKien, trangThai) VALUES ('SC316', 'TN316', 'NV101', 'KH110', 'VN110A20110000110', '2026-05-27T09:00:00', '2026-05-27', 'HOAN_THANH');
 IF NOT EXISTS (SELECT 1 FROM HoaDon WHERE maHD = 'HD316')
   INSERT INTO HoaDon (maHD, maKH, maNV, ngayLap, hinhThucThanhToan, tienDichVu, tienPhuTung, giamGia, ghiChu, trangThai) VALUES ('HD316', 'KH110', 'NV05', '2026-05-27', 'CHUYEN_KHOAN', 2600000, 6200000, 0, N'Thay má phanh trước sau và láng đĩa phanh', 'DA_THANH_TOAN');
-IF NOT EXISTS (SELECT 1 FROM ChiTietDichVuHoaDon WHERE maHD = 'HD316')
-  INSERT INTO ChiTietDichVuHoaDon (maHD, stt, tenDichVu, donViTinh, soLuong, donGia) VALUES ('HD316', 1, N'Thay má phanh trước sau và láng đĩa phanh', N'Gói', 1, 2600000);
+IF NOT EXISTS (SELECT 1 FROM DichVu WHERE maDV = 'DV029')
+    INSERT INTO DichVu (maDV, tenDV, moTa, donGia, soLanThucHien) VALUES ('DV029', N'Thay má phanh trước sau và láng đĩa phanh', N'Dịch vụ sửa chữa / bảo dưỡng', 2600000, 1);
 IF NOT EXISTS (SELECT 1 FROM ChiTietHoaDon WHERE maHD = 'HD316')
   INSERT INTO ChiTietHoaDon (maHD, maPT, tenPhuTung, donViTinh, soLuong, donGia) VALUES ('HD316', 'PT101', N'Vật tư linh kiện thay thế (Thay má phanh trước sau và láng đĩa phanh)', N'Bộ', 1, 6200000);
 
@@ -1422,8 +1427,8 @@ IF NOT EXISTS (SELECT 1 FROM PhieuSuaChua WHERE maPSC = 'SC317')
   INSERT INTO PhieuSuaChua (maPSC, maPTN, maNV, maKH, soVIN, ngayBD, ngayHoanThanhDuKien, trangThai) VALUES ('SC317', 'TN317', 'NV102', 'KH111', 'VN111A20111000111', '2026-06-05T09:00:00', '2026-06-05', 'HOAN_THANH');
 IF NOT EXISTS (SELECT 1 FROM HoaDon WHERE maHD = 'HD317')
   INSERT INTO HoaDon (maHD, maKH, maNV, ngayLap, hinhThucThanhToan, tienDichVu, tienPhuTung, giamGia, ghiChu, trangThai) VALUES ('HD317', 'KH111', 'NV05', '2026-06-05', 'TIEN_MAT', 2100000, 4800000, 0, N'Bảo dưỡng định kỳ và thay bugi', 'DA_THANH_TOAN');
-IF NOT EXISTS (SELECT 1 FROM ChiTietDichVuHoaDon WHERE maHD = 'HD317')
-  INSERT INTO ChiTietDichVuHoaDon (maHD, stt, tenDichVu, donViTinh, soLuong, donGia) VALUES ('HD317', 1, N'Bảo dưỡng định kỳ và thay bugi', N'Gói', 1, 2100000);
+IF NOT EXISTS (SELECT 1 FROM DichVu WHERE maDV = 'DV030')
+    INSERT INTO DichVu (maDV, tenDV, moTa, donGia, soLanThucHien) VALUES ('DV030', N'Bảo dưỡng định kỳ và thay bugi', N'Dịch vụ sửa chữa / bảo dưỡng', 2100000, 1);
 IF NOT EXISTS (SELECT 1 FROM ChiTietHoaDon WHERE maHD = 'HD317')
   INSERT INTO ChiTietHoaDon (maHD, maPT, tenPhuTung, donViTinh, soLuong, donGia) VALUES ('HD317', 'PT101', N'Vật tư linh kiện thay thế (Bảo dưỡng định kỳ và thay bugi)', N'Bộ', 1, 4800000);
 
@@ -1433,8 +1438,8 @@ IF NOT EXISTS (SELECT 1 FROM PhieuSuaChua WHERE maPSC = 'SC318')
   INSERT INTO PhieuSuaChua (maPSC, maPTN, maNV, maKH, soVIN, ngayBD, ngayHoanThanhDuKien, trangThai) VALUES ('SC318', 'TN318', 'NV02', 'KH112', 'VN112A20112000112', '2026-06-11T09:00:00', '2026-06-11', 'HOAN_THANH');
 IF NOT EXISTS (SELECT 1 FROM HoaDon WHERE maHD = 'HD318')
   INSERT INTO HoaDon (maHD, maKH, maNV, ngayLap, hinhThucThanhToan, tienDichVu, tienPhuTung, giamGia, ghiChu, trangThai) VALUES ('HD318', 'KH112', 'NV05', '2026-06-11', 'CHUYEN_KHOAN', 2700000, 6500000, 0, N'Bảo dưỡng hệ thống làm mát động cơ', 'DA_THANH_TOAN');
-IF NOT EXISTS (SELECT 1 FROM ChiTietDichVuHoaDon WHERE maHD = 'HD318')
-  INSERT INTO ChiTietDichVuHoaDon (maHD, stt, tenDichVu, donViTinh, soLuong, donGia) VALUES ('HD318', 1, N'Bảo dưỡng hệ thống làm mát động cơ', N'Gói', 1, 2700000);
+IF NOT EXISTS (SELECT 1 FROM DichVu WHERE maDV = 'DV031')
+    INSERT INTO DichVu (maDV, tenDV, moTa, donGia, soLanThucHien) VALUES ('DV031', N'Bảo dưỡng hệ thống làm mát động cơ', N'Dịch vụ sửa chữa / bảo dưỡng', 2700000, 1);
 IF NOT EXISTS (SELECT 1 FROM ChiTietHoaDon WHERE maHD = 'HD318')
   INSERT INTO ChiTietHoaDon (maHD, maPT, tenPhuTung, donViTinh, soLuong, donGia) VALUES ('HD318', 'PT101', N'Vật tư linh kiện thay thế (Bảo dưỡng hệ thống làm mát động cơ)', N'Bộ', 1, 6500000);
 
@@ -1444,8 +1449,8 @@ IF NOT EXISTS (SELECT 1 FROM PhieuSuaChua WHERE maPSC = 'SC319')
   INSERT INTO PhieuSuaChua (maPSC, maPTN, maNV, maKH, soVIN, ngayBD, ngayHoanThanhDuKien, trangThai) VALUES ('SC319', 'TN319', 'NV101', 'KH113', 'VN113A20113000113', '2026-06-17T09:00:00', '2026-06-17', 'HOAN_THANH');
 IF NOT EXISTS (SELECT 1 FROM HoaDon WHERE maHD = 'HD319')
   INSERT INTO HoaDon (maHD, maKH, maNV, ngayLap, hinhThucThanhToan, tienDichVu, tienPhuTung, giamGia, ghiChu, trangThai) VALUES ('HD319', 'KH113', 'NV05', '2026-06-17', 'THE_POS', 1500000, 3800000, 0, N'Bảo dưỡng hệ thống nạp khí và cảm biến', 'DA_THANH_TOAN');
-IF NOT EXISTS (SELECT 1 FROM ChiTietDichVuHoaDon WHERE maHD = 'HD319')
-  INSERT INTO ChiTietDichVuHoaDon (maHD, stt, tenDichVu, donViTinh, soLuong, donGia) VALUES ('HD319', 1, N'Bảo dưỡng hệ thống nạp khí và cảm biến', N'Gói', 1, 1500000);
+IF NOT EXISTS (SELECT 1 FROM DichVu WHERE maDV = 'DV032')
+    INSERT INTO DichVu (maDV, tenDV, moTa, donGia, soLanThucHien) VALUES ('DV032', N'Bảo dưỡng hệ thống nạp khí và cảm biến', N'Dịch vụ sửa chữa / bảo dưỡng', 1500000, 1);
 IF NOT EXISTS (SELECT 1 FROM ChiTietHoaDon WHERE maHD = 'HD319')
   INSERT INTO ChiTietHoaDon (maHD, maPT, tenPhuTung, donViTinh, soLuong, donGia) VALUES ('HD319', 'PT101', N'Vật tư linh kiện thay thế (Bảo dưỡng hệ thống nạp khí và cảm biến)', N'Bộ', 1, 3800000);
 
@@ -1455,8 +1460,8 @@ IF NOT EXISTS (SELECT 1 FROM PhieuSuaChua WHERE maPSC = 'SC320')
   INSERT INTO PhieuSuaChua (maPSC, maPTN, maNV, maKH, soVIN, ngayBD, ngayHoanThanhDuKien, trangThai) VALUES ('SC320', 'TN320', 'NV102', 'KH114', 'VN114A20114000114', '2026-06-22T09:00:00', '2026-06-22', 'HOAN_THANH');
 IF NOT EXISTS (SELECT 1 FROM HoaDon WHERE maHD = 'HD320')
   INSERT INTO HoaDon (maHD, maKH, maNV, ngayLap, hinhThucThanhToan, tienDichVu, tienPhuTung, giamGia, ghiChu, trangThai) VALUES ('HD320', 'KH114', 'NV05', '2026-06-22', 'TIEN_MAT', 1800000, 4200000, 0, N'Bảo dưỡng cấp 3 định kỳ', 'DA_THANH_TOAN');
-IF NOT EXISTS (SELECT 1 FROM ChiTietDichVuHoaDon WHERE maHD = 'HD320')
-  INSERT INTO ChiTietDichVuHoaDon (maHD, stt, tenDichVu, donViTinh, soLuong, donGia) VALUES ('HD320', 1, N'Bảo dưỡng cấp 3 định kỳ', N'Gói', 1, 1800000);
+IF NOT EXISTS (SELECT 1 FROM DichVu WHERE maDV = 'DV033')
+    INSERT INTO DichVu (maDV, tenDV, moTa, donGia, soLanThucHien) VALUES ('DV033', N'Bảo dưỡng cấp 3 định kỳ', N'Dịch vụ sửa chữa / bảo dưỡng', 1800000, 1);
 IF NOT EXISTS (SELECT 1 FROM ChiTietHoaDon WHERE maHD = 'HD320')
   INSERT INTO ChiTietHoaDon (maHD, maPT, tenPhuTung, donViTinh, soLuong, donGia) VALUES ('HD320', 'PT101', N'Vật tư linh kiện thay thế (Bảo dưỡng cấp 3 định kỳ)', N'Bộ', 1, 4200000);
 
@@ -1466,8 +1471,8 @@ IF NOT EXISTS (SELECT 1 FROM PhieuSuaChua WHERE maPSC = 'SC321')
   INSERT INTO PhieuSuaChua (maPSC, maPTN, maNV, maKH, soVIN, ngayBD, ngayHoanThanhDuKien, trangThai) VALUES ('SC321', 'TN321', 'NV02', 'KH115', 'VN115A20115000115', '2026-06-28T09:00:00', '2026-06-28', 'HOAN_THANH');
 IF NOT EXISTS (SELECT 1 FROM HoaDon WHERE maHD = 'HD321')
   INSERT INTO HoaDon (maHD, maKH, maNV, ngayLap, hinhThucThanhToan, tienDichVu, tienPhuTung, giamGia, ghiChu, trangThai) VALUES ('HD321', 'KH115', 'NV05', '2026-06-28', 'CHUYEN_KHOAN', 1400000, 3600000, 0, N'Thay lọc nhiên liệu và vệ sinh họng hút', 'DA_THANH_TOAN');
-IF NOT EXISTS (SELECT 1 FROM ChiTietDichVuHoaDon WHERE maHD = 'HD321')
-  INSERT INTO ChiTietDichVuHoaDon (maHD, stt, tenDichVu, donViTinh, soLuong, donGia) VALUES ('HD321', 1, N'Thay lọc nhiên liệu và vệ sinh họng hút', N'Gói', 1, 1400000);
+IF NOT EXISTS (SELECT 1 FROM DichVu WHERE maDV = 'DV034')
+    INSERT INTO DichVu (maDV, tenDV, moTa, donGia, soLanThucHien) VALUES ('DV034', N'Thay lọc nhiên liệu và vệ sinh họng hút', N'Dịch vụ sửa chữa / bảo dưỡng', 1400000, 1);
 IF NOT EXISTS (SELECT 1 FROM ChiTietHoaDon WHERE maHD = 'HD321')
   INSERT INTO ChiTietHoaDon (maHD, maPT, tenPhuTung, donViTinh, soLuong, donGia) VALUES ('HD321', 'PT101', N'Vật tư linh kiện thay thế (Thay lọc nhiên liệu và vệ sinh họng hút)', N'Bộ', 1, 3600000);
 
@@ -1477,8 +1482,8 @@ IF NOT EXISTS (SELECT 1 FROM PhieuSuaChua WHERE maPSC = 'SC322')
   INSERT INTO PhieuSuaChua (maPSC, maPTN, maNV, maKH, soVIN, ngayBD, ngayHoanThanhDuKien, trangThai) VALUES ('SC322', 'TN322', 'NV101', 'KH116', 'VN116A20116000116', '2026-07-06T09:00:00', '2026-07-06', 'HOAN_THANH');
 IF NOT EXISTS (SELECT 1 FROM HoaDon WHERE maHD = 'HD322')
   INSERT INTO HoaDon (maHD, maKH, maNV, ngayLap, hinhThucThanhToan, tienDichVu, tienPhuTung, giamGia, ghiChu, trangThai) VALUES ('HD322', 'KH116', 'NV05', '2026-07-06', 'TIEN_MAT', 2000000, 4900000, 0, N'Bảo dưỡng điều hòa ô tô mùa nóng', 'DA_THANH_TOAN');
-IF NOT EXISTS (SELECT 1 FROM ChiTietDichVuHoaDon WHERE maHD = 'HD322')
-  INSERT INTO ChiTietDichVuHoaDon (maHD, stt, tenDichVu, donViTinh, soLuong, donGia) VALUES ('HD322', 1, N'Bảo dưỡng điều hòa ô tô mùa nóng', N'Gói', 1, 2000000);
+IF NOT EXISTS (SELECT 1 FROM DichVu WHERE maDV = 'DV035')
+    INSERT INTO DichVu (maDV, tenDV, moTa, donGia, soLanThucHien) VALUES ('DV035', N'Bảo dưỡng điều hòa ô tô mùa nóng', N'Dịch vụ sửa chữa / bảo dưỡng', 2000000, 1);
 IF NOT EXISTS (SELECT 1 FROM ChiTietHoaDon WHERE maHD = 'HD322')
   INSERT INTO ChiTietHoaDon (maHD, maPT, tenPhuTung, donViTinh, soLuong, donGia) VALUES ('HD322', 'PT101', N'Vật tư linh kiện thay thế (Bảo dưỡng điều hòa ô tô mùa nóng)', N'Bộ', 1, 4900000);
 
@@ -1488,8 +1493,8 @@ IF NOT EXISTS (SELECT 1 FROM PhieuSuaChua WHERE maPSC = 'SC323')
   INSERT INTO PhieuSuaChua (maPSC, maPTN, maNV, maKH, soVIN, ngayBD, ngayHoanThanhDuKien, trangThai) VALUES ('SC323', 'TN323', 'NV102', 'KH117', 'VN117A20117000117', '2026-07-14T09:00:00', '2026-07-14', 'HOAN_THANH');
 IF NOT EXISTS (SELECT 1 FROM HoaDon WHERE maHD = 'HD323')
   INSERT INTO HoaDon (maHD, maKH, maNV, ngayLap, hinhThucThanhToan, tienDichVu, tienPhuTung, giamGia, ghiChu, trangThai) VALUES ('HD323', 'KH117', 'NV05', '2026-07-14', 'CHUYEN_KHOAN', 1900000, 4800000, 0, N'Bảo dưỡng phanh và cân mâm bấm chì', 'DA_THANH_TOAN');
-IF NOT EXISTS (SELECT 1 FROM ChiTietDichVuHoaDon WHERE maHD = 'HD323')
-  INSERT INTO ChiTietDichVuHoaDon (maHD, stt, tenDichVu, donViTinh, soLuong, donGia) VALUES ('HD323', 1, N'Bảo dưỡng phanh và cân mâm bấm chì', N'Gói', 1, 1900000);
+IF NOT EXISTS (SELECT 1 FROM DichVu WHERE maDV = 'DV036')
+    INSERT INTO DichVu (maDV, tenDV, moTa, donGia, soLanThucHien) VALUES ('DV036', N'Bảo dưỡng phanh và cân mâm bấm chì', N'Dịch vụ sửa chữa / bảo dưỡng', 1900000, 1);
 IF NOT EXISTS (SELECT 1 FROM ChiTietHoaDon WHERE maHD = 'HD323')
   INSERT INTO ChiTietHoaDon (maHD, maPT, tenPhuTung, donViTinh, soLuong, donGia) VALUES ('HD323', 'PT101', N'Vật tư linh kiện thay thế (Bảo dưỡng phanh và cân mâm bấm chì)', N'Bộ', 1, 4800000);
 
@@ -1499,8 +1504,8 @@ IF NOT EXISTS (SELECT 1 FROM PhieuSuaChua WHERE maPSC = 'SC324')
   INSERT INTO PhieuSuaChua (maPSC, maPTN, maNV, maKH, soVIN, ngayBD, ngayHoanThanhDuKien, trangThai) VALUES ('SC324', 'TN324', 'NV02', 'KH118', 'VN118A20118000118', '2026-07-20T09:00:00', '2026-07-20', 'HOAN_THANH');
 IF NOT EXISTS (SELECT 1 FROM HoaDon WHERE maHD = 'HD324')
   INSERT INTO HoaDon (maHD, maKH, maNV, ngayLap, hinhThucThanhToan, tienDichVu, tienPhuTung, giamGia, ghiChu, trangThai) VALUES ('HD324', 'KH118', 'NV05', '2026-07-20', 'THE_POS', 2100000, 5300000, 0, N'Bảo dưỡng gầm và thay rotuyn cân bằng', 'DA_THANH_TOAN');
-IF NOT EXISTS (SELECT 1 FROM ChiTietDichVuHoaDon WHERE maHD = 'HD324')
-  INSERT INTO ChiTietDichVuHoaDon (maHD, stt, tenDichVu, donViTinh, soLuong, donGia) VALUES ('HD324', 1, N'Bảo dưỡng gầm và thay rotuyn cân bằng', N'Gói', 1, 2100000);
+IF NOT EXISTS (SELECT 1 FROM DichVu WHERE maDV = 'DV037')
+    INSERT INTO DichVu (maDV, tenDV, moTa, donGia, soLanThucHien) VALUES ('DV037', N'Bảo dưỡng gầm và thay rotuyn cân bằng', N'Dịch vụ sửa chữa / bảo dưỡng', 2100000, 1);
 IF NOT EXISTS (SELECT 1 FROM ChiTietHoaDon WHERE maHD = 'HD324')
   INSERT INTO ChiTietHoaDon (maHD, maPT, tenPhuTung, donViTinh, soLuong, donGia) VALUES ('HD324', 'PT101', N'Vật tư linh kiện thay thế (Bảo dưỡng gầm và thay rotuyn cân bằng)', N'Bộ', 1, 5300000);
 
@@ -1510,8 +1515,8 @@ IF NOT EXISTS (SELECT 1 FROM PhieuSuaChua WHERE maPSC = 'SC325')
   INSERT INTO PhieuSuaChua (maPSC, maPTN, maNV, maKH, soVIN, ngayBD, ngayHoanThanhDuKien, trangThai) VALUES ('SC325', 'TN325', 'NV101', 'KH119', 'VN119A20119000119', '2026-07-28T09:00:00', '2026-07-28', 'HOAN_THANH');
 IF NOT EXISTS (SELECT 1 FROM HoaDon WHERE maHD = 'HD325')
   INSERT INTO HoaDon (maHD, maKH, maNV, ngayLap, hinhThucThanhToan, tienDichVu, tienPhuTung, giamGia, ghiChu, trangThai) VALUES ('HD325', 'KH119', 'NV05', '2026-07-28', 'TIEN_MAT', 1800000, 4800000, 0, N'Bảo dưỡng định kỳ động cơ', 'DA_THANH_TOAN');
-IF NOT EXISTS (SELECT 1 FROM ChiTietDichVuHoaDon WHERE maHD = 'HD325')
-  INSERT INTO ChiTietDichVuHoaDon (maHD, stt, tenDichVu, donViTinh, soLuong, donGia) VALUES ('HD325', 1, N'Bảo dưỡng định kỳ động cơ', N'Gói', 1, 1800000);
+IF NOT EXISTS (SELECT 1 FROM DichVu WHERE maDV = 'DV038')
+    INSERT INTO DichVu (maDV, tenDV, moTa, donGia, soLanThucHien) VALUES ('DV038', N'Bảo dưỡng định kỳ động cơ', N'Dịch vụ sửa chữa / bảo dưỡng', 1800000, 1);
 IF NOT EXISTS (SELECT 1 FROM ChiTietHoaDon WHERE maHD = 'HD325')
   INSERT INTO ChiTietHoaDon (maHD, maPT, tenPhuTung, donViTinh, soLuong, donGia) VALUES ('HD325', 'PT101', N'Vật tư linh kiện thay thế (Bảo dưỡng định kỳ động cơ)', N'Bộ', 1, 4800000);
 
@@ -1521,8 +1526,8 @@ IF NOT EXISTS (SELECT 1 FROM PhieuSuaChua WHERE maPSC = 'SC326')
   INSERT INTO PhieuSuaChua (maPSC, maPTN, maNV, maKH, soVIN, ngayBD, ngayHoanThanhDuKien, trangThai) VALUES ('SC326', 'TN326', 'NV102', 'KH120', 'VN120A20120000120', '2026-08-04T09:00:00', '2026-08-04', 'HOAN_THANH');
 IF NOT EXISTS (SELECT 1 FROM HoaDon WHERE maHD = 'HD326')
   INSERT INTO HoaDon (maHD, maKH, maNV, ngayLap, hinhThucThanhToan, tienDichVu, tienPhuTung, giamGia, ghiChu, trangThai) VALUES ('HD326', 'KH120', 'NV05', '2026-08-04', 'CHUYEN_KHOAN', 2200000, 5100000, 0, N'Kiểm tra hệ thống treo và thước lái', 'DA_THANH_TOAN');
-IF NOT EXISTS (SELECT 1 FROM ChiTietDichVuHoaDon WHERE maHD = 'HD326')
-  INSERT INTO ChiTietDichVuHoaDon (maHD, stt, tenDichVu, donViTinh, soLuong, donGia) VALUES ('HD326', 1, N'Kiểm tra hệ thống treo và thước lái', N'Gói', 1, 2200000);
+IF NOT EXISTS (SELECT 1 FROM DichVu WHERE maDV = 'DV039')
+    INSERT INTO DichVu (maDV, tenDV, moTa, donGia, soLanThucHien) VALUES ('DV039', N'Kiểm tra hệ thống treo và thước lái', N'Dịch vụ sửa chữa / bảo dưỡng', 2200000, 1);
 IF NOT EXISTS (SELECT 1 FROM ChiTietHoaDon WHERE maHD = 'HD326')
   INSERT INTO ChiTietHoaDon (maHD, maPT, tenPhuTung, donViTinh, soLuong, donGia) VALUES ('HD326', 'PT101', N'Vật tư linh kiện thay thế (Kiểm tra hệ thống treo và thước lái)', N'Bộ', 1, 5100000);
 
@@ -1532,8 +1537,8 @@ IF NOT EXISTS (SELECT 1 FROM PhieuSuaChua WHERE maPSC = 'SC327')
   INSERT INTO PhieuSuaChua (maPSC, maPTN, maNV, maKH, soVIN, ngayBD, ngayHoanThanhDuKien, trangThai) VALUES ('SC327', 'TN327', 'NV02', 'KH101', 'VN101A20101000101', '2026-08-11T09:00:00', '2026-08-11', 'HOAN_THANH');
 IF NOT EXISTS (SELECT 1 FROM HoaDon WHERE maHD = 'HD327')
   INSERT INTO HoaDon (maHD, maKH, maNV, ngayLap, hinhThucThanhToan, tienDichVu, tienPhuTung, giamGia, ghiChu, trangThai) VALUES ('HD327', 'KH101', 'NV05', '2026-08-11', 'TIEN_MAT', 1800000, 4300000, 0, N'Thay dầu tổng hợp và kiểm tra xe định kỳ', 'DA_THANH_TOAN');
-IF NOT EXISTS (SELECT 1 FROM ChiTietDichVuHoaDon WHERE maHD = 'HD327')
-  INSERT INTO ChiTietDichVuHoaDon (maHD, stt, tenDichVu, donViTinh, soLuong, donGia) VALUES ('HD327', 1, N'Thay dầu tổng hợp và kiểm tra xe định kỳ', N'Gói', 1, 1800000);
+IF NOT EXISTS (SELECT 1 FROM DichVu WHERE maDV = 'DV040')
+    INSERT INTO DichVu (maDV, tenDV, moTa, donGia, soLanThucHien) VALUES ('DV040', N'Thay dầu tổng hợp và kiểm tra xe định kỳ', N'Dịch vụ sửa chữa / bảo dưỡng', 1800000, 1);
 IF NOT EXISTS (SELECT 1 FROM ChiTietHoaDon WHERE maHD = 'HD327')
   INSERT INTO ChiTietHoaDon (maHD, maPT, tenPhuTung, donViTinh, soLuong, donGia) VALUES ('HD327', 'PT101', N'Vật tư linh kiện thay thế (Thay dầu tổng hợp và kiểm tra xe định kỳ)', N'Bộ', 1, 4300000);
 
@@ -1543,8 +1548,8 @@ IF NOT EXISTS (SELECT 1 FROM PhieuSuaChua WHERE maPSC = 'SC328')
   INSERT INTO PhieuSuaChua (maPSC, maPTN, maNV, maKH, soVIN, ngayBD, ngayHoanThanhDuKien, trangThai) VALUES ('SC328', 'TN328', 'NV101', 'KH102', 'VN102A20102000102', '2026-08-17T09:00:00', '2026-08-17', 'HOAN_THANH');
 IF NOT EXISTS (SELECT 1 FROM HoaDon WHERE maHD = 'HD328')
   INSERT INTO HoaDon (maHD, maKH, maNV, ngayLap, hinhThucThanhToan, tienDichVu, tienPhuTung, giamGia, ghiChu, trangThai) VALUES ('HD328', 'KH102', 'NV05', '2026-08-17', 'THE_POS', 1900000, 4500000, 0, N'Bảo dưỡng phanh và thay má phanh', 'DA_THANH_TOAN');
-IF NOT EXISTS (SELECT 1 FROM ChiTietDichVuHoaDon WHERE maHD = 'HD328')
-  INSERT INTO ChiTietDichVuHoaDon (maHD, stt, tenDichVu, donViTinh, soLuong, donGia) VALUES ('HD328', 1, N'Bảo dưỡng phanh và thay má phanh', N'Gói', 1, 1900000);
+IF NOT EXISTS (SELECT 1 FROM DichVu WHERE maDV = 'DV041')
+    INSERT INTO DichVu (maDV, tenDV, moTa, donGia, soLanThucHien) VALUES ('DV041', N'Bảo dưỡng phanh và thay má phanh', N'Dịch vụ sửa chữa / bảo dưỡng', 1900000, 1);
 IF NOT EXISTS (SELECT 1 FROM ChiTietHoaDon WHERE maHD = 'HD328')
   INSERT INTO ChiTietHoaDon (maHD, maPT, tenPhuTung, donViTinh, soLuong, donGia) VALUES ('HD328', 'PT101', N'Vật tư linh kiện thay thế (Bảo dưỡng phanh và thay má phanh)', N'Bộ', 1, 4500000);
 
@@ -1554,8 +1559,8 @@ IF NOT EXISTS (SELECT 1 FROM PhieuSuaChua WHERE maPSC = 'SC329')
   INSERT INTO PhieuSuaChua (maPSC, maPTN, maNV, maKH, soVIN, ngayBD, ngayHoanThanhDuKien, trangThai) VALUES ('SC329', 'TN329', 'NV102', 'KH103', 'VN103A20103000103', '2026-08-23T09:00:00', '2026-08-23', 'HOAN_THANH');
 IF NOT EXISTS (SELECT 1 FROM HoaDon WHERE maHD = 'HD329')
   INSERT INTO HoaDon (maHD, maKH, maNV, ngayLap, hinhThucThanhToan, tienDichVu, tienPhuTung, giamGia, ghiChu, trangThai) VALUES ('HD329', 'KH103', 'NV05', '2026-08-23', 'CHUYEN_KHOAN', 2100000, 4900000, 0, N'Bảo dưỡng định kỳ 50.000km', 'DA_THANH_TOAN');
-IF NOT EXISTS (SELECT 1 FROM ChiTietDichVuHoaDon WHERE maHD = 'HD329')
-  INSERT INTO ChiTietDichVuHoaDon (maHD, stt, tenDichVu, donViTinh, soLuong, donGia) VALUES ('HD329', 1, N'Bảo dưỡng định kỳ 50.000km', N'Gói', 1, 2100000);
+IF NOT EXISTS (SELECT 1 FROM DichVu WHERE maDV = 'DV042')
+    INSERT INTO DichVu (maDV, tenDV, moTa, donGia, soLanThucHien) VALUES ('DV042', N'Bảo dưỡng định kỳ 50.000km', N'Dịch vụ sửa chữa / bảo dưỡng', 2100000, 1);
 IF NOT EXISTS (SELECT 1 FROM ChiTietHoaDon WHERE maHD = 'HD329')
   INSERT INTO ChiTietHoaDon (maHD, maPT, tenPhuTung, donViTinh, soLuong, donGia) VALUES ('HD329', 'PT101', N'Vật tư linh kiện thay thế (Bảo dưỡng định kỳ 50.000km)', N'Bộ', 1, 4900000);
 
@@ -1565,8 +1570,8 @@ IF NOT EXISTS (SELECT 1 FROM PhieuSuaChua WHERE maPSC = 'SC330')
   INSERT INTO PhieuSuaChua (maPSC, maPTN, maNV, maKH, soVIN, ngayBD, ngayHoanThanhDuKien, trangThai) VALUES ('SC330', 'TN330', 'NV02', 'KH001', 'VN001A12345000001', '2026-08-29T09:00:00', '2026-08-29', 'HOAN_THANH');
 IF NOT EXISTS (SELECT 1 FROM HoaDon WHERE maHD = 'HD330')
   INSERT INTO HoaDon (maHD, maKH, maNV, ngayLap, hinhThucThanhToan, tienDichVu, tienPhuTung, giamGia, ghiChu, trangThai) VALUES ('HD330', 'KH001', 'NV05', '2026-08-29', 'TIEN_MAT', 1400000, 3300000, 0, N'Vệ sinh buồng đốt và thay nước làm mát', 'DA_THANH_TOAN');
-IF NOT EXISTS (SELECT 1 FROM ChiTietDichVuHoaDon WHERE maHD = 'HD330')
-  INSERT INTO ChiTietDichVuHoaDon (maHD, stt, tenDichVu, donViTinh, soLuong, donGia) VALUES ('HD330', 1, N'Vệ sinh buồng đốt và thay nước làm mát', N'Gói', 1, 1400000);
+IF NOT EXISTS (SELECT 1 FROM DichVu WHERE maDV = 'DV043')
+    INSERT INTO DichVu (maDV, tenDV, moTa, donGia, soLanThucHien) VALUES ('DV043', N'Vệ sinh buồng đốt và thay nước làm mát', N'Dịch vụ sửa chữa / bảo dưỡng', 1400000, 1);
 IF NOT EXISTS (SELECT 1 FROM ChiTietHoaDon WHERE maHD = 'HD330')
   INSERT INTO ChiTietHoaDon (maHD, maPT, tenPhuTung, donViTinh, soLuong, donGia) VALUES ('HD330', 'PT101', N'Vật tư linh kiện thay thế (Vệ sinh buồng đốt và thay nước làm mát)', N'Bộ', 1, 3300000);
 
@@ -1576,8 +1581,8 @@ IF NOT EXISTS (SELECT 1 FROM PhieuSuaChua WHERE maPSC = 'SC331')
   INSERT INTO PhieuSuaChua (maPSC, maPTN, maNV, maKH, soVIN, ngayBD, ngayHoanThanhDuKien, trangThai) VALUES ('SC331', 'TN331', 'NV101', 'KH002', 'VN002A67890000002', '2026-09-03T09:00:00', '2026-09-03', 'HOAN_THANH');
 IF NOT EXISTS (SELECT 1 FROM HoaDon WHERE maHD = 'HD331')
   INSERT INTO HoaDon (maHD, maKH, maNV, ngayLap, hinhThucThanhToan, tienDichVu, tienPhuTung, giamGia, ghiChu, trangThai) VALUES ('HD331', 'KH002', 'NV05', '2026-09-03', 'CHUYEN_KHOAN', 2400000, 5600000, 0, N'Bảo dưỡng hộp số và gầm xe', 'DA_THANH_TOAN');
-IF NOT EXISTS (SELECT 1 FROM ChiTietDichVuHoaDon WHERE maHD = 'HD331')
-  INSERT INTO ChiTietDichVuHoaDon (maHD, stt, tenDichVu, donViTinh, soLuong, donGia) VALUES ('HD331', 1, N'Bảo dưỡng hộp số và gầm xe', N'Gói', 1, 2400000);
+IF NOT EXISTS (SELECT 1 FROM DichVu WHERE maDV = 'DV044')
+    INSERT INTO DichVu (maDV, tenDV, moTa, donGia, soLanThucHien) VALUES ('DV044', N'Bảo dưỡng hộp số và gầm xe', N'Dịch vụ sửa chữa / bảo dưỡng', 2400000, 1);
 IF NOT EXISTS (SELECT 1 FROM ChiTietHoaDon WHERE maHD = 'HD331')
   INSERT INTO ChiTietHoaDon (maHD, maPT, tenPhuTung, donViTinh, soLuong, donGia) VALUES ('HD331', 'PT101', N'Vật tư linh kiện thay thế (Bảo dưỡng hộp số và gầm xe)', N'Bộ', 1, 5600000);
 
@@ -1587,8 +1592,8 @@ IF NOT EXISTS (SELECT 1 FROM PhieuSuaChua WHERE maPSC = 'SC332')
   INSERT INTO PhieuSuaChua (maPSC, maPTN, maNV, maKH, soVIN, ngayBD, ngayHoanThanhDuKien, trangThai) VALUES ('SC332', 'TN332', 'NV102', 'KH104', 'VN104A20104000104', '2026-09-10T09:00:00', '2026-09-10', 'HOAN_THANH');
 IF NOT EXISTS (SELECT 1 FROM HoaDon WHERE maHD = 'HD332')
   INSERT INTO HoaDon (maHD, maKH, maNV, ngayLap, hinhThucThanhToan, tienDichVu, tienPhuTung, giamGia, ghiChu, trangThai) VALUES ('HD332', 'KH104', 'NV05', '2026-09-10', 'TIEN_MAT', 2100000, 4900000, 0, N'Bảo dưỡng định kỳ cấp 2', 'DA_THANH_TOAN');
-IF NOT EXISTS (SELECT 1 FROM ChiTietDichVuHoaDon WHERE maHD = 'HD332')
-  INSERT INTO ChiTietDichVuHoaDon (maHD, stt, tenDichVu, donViTinh, soLuong, donGia) VALUES ('HD332', 1, N'Bảo dưỡng định kỳ cấp 2', N'Gói', 1, 2100000);
+IF NOT EXISTS (SELECT 1 FROM DichVu WHERE maDV = 'DV045')
+    INSERT INTO DichVu (maDV, tenDV, moTa, donGia, soLanThucHien) VALUES ('DV045', N'Bảo dưỡng định kỳ cấp 2', N'Dịch vụ sửa chữa / bảo dưỡng', 2100000, 1);
 IF NOT EXISTS (SELECT 1 FROM ChiTietHoaDon WHERE maHD = 'HD332')
   INSERT INTO ChiTietHoaDon (maHD, maPT, tenPhuTung, donViTinh, soLuong, donGia) VALUES ('HD332', 'PT101', N'Vật tư linh kiện thay thế (Bảo dưỡng định kỳ cấp 2)', N'Bộ', 1, 4900000);
 
@@ -1598,8 +1603,8 @@ IF NOT EXISTS (SELECT 1 FROM PhieuSuaChua WHERE maPSC = 'SC333')
   INSERT INTO PhieuSuaChua (maPSC, maPTN, maNV, maKH, soVIN, ngayBD, ngayHoanThanhDuKien, trangThai) VALUES ('SC333', 'TN333', 'NV02', 'KH105', 'VN105A20105000105', '2026-09-16T09:00:00', '2026-09-16', 'HOAN_THANH');
 IF NOT EXISTS (SELECT 1 FROM HoaDon WHERE maHD = 'HD333')
   INSERT INTO HoaDon (maHD, maKH, maNV, ngayLap, hinhThucThanhToan, tienDichVu, tienPhuTung, giamGia, ghiChu, trangThai) VALUES ('HD333', 'KH105', 'NV05', '2026-09-16', 'THE_POS', 1800000, 4200000, 0, N'Bảo dưỡng điều hòa và khử mùi ozon', 'DA_THANH_TOAN');
-IF NOT EXISTS (SELECT 1 FROM ChiTietDichVuHoaDon WHERE maHD = 'HD333')
-  INSERT INTO ChiTietDichVuHoaDon (maHD, stt, tenDichVu, donViTinh, soLuong, donGia) VALUES ('HD333', 1, N'Bảo dưỡng điều hòa và khử mùi ozon', N'Gói', 1, 1800000);
+IF NOT EXISTS (SELECT 1 FROM DichVu WHERE maDV = 'DV046')
+    INSERT INTO DichVu (maDV, tenDV, moTa, donGia, soLanThucHien) VALUES ('DV046', N'Bảo dưỡng điều hòa và khử mùi ozon', N'Dịch vụ sửa chữa / bảo dưỡng', 1800000, 1);
 IF NOT EXISTS (SELECT 1 FROM ChiTietHoaDon WHERE maHD = 'HD333')
   INSERT INTO ChiTietHoaDon (maHD, maPT, tenPhuTung, donViTinh, soLuong, donGia) VALUES ('HD333', 'PT101', N'Vật tư linh kiện thay thế (Bảo dưỡng điều hòa và khử mùi ozon)', N'Bộ', 1, 4200000);
 
@@ -1609,8 +1614,8 @@ IF NOT EXISTS (SELECT 1 FROM PhieuSuaChua WHERE maPSC = 'SC334')
   INSERT INTO PhieuSuaChua (maPSC, maPTN, maNV, maKH, soVIN, ngayBD, ngayHoanThanhDuKien, trangThai) VALUES ('SC334', 'TN334', 'NV101', 'KH106', 'VN106A20106000106', '2026-09-22T09:00:00', '2026-09-22', 'HOAN_THANH');
 IF NOT EXISTS (SELECT 1 FROM HoaDon WHERE maHD = 'HD334')
   INSERT INTO HoaDon (maHD, maKH, maNV, ngayLap, hinhThucThanhToan, tienDichVu, tienPhuTung, giamGia, ghiChu, trangThai) VALUES ('HD334', 'KH106', 'NV05', '2026-09-22', 'TIEN_MAT', 2000000, 4700000, 0, N'Thay ắc quy và kiểm tra củ đề', 'DA_THANH_TOAN');
-IF NOT EXISTS (SELECT 1 FROM ChiTietDichVuHoaDon WHERE maHD = 'HD334')
-  INSERT INTO ChiTietDichVuHoaDon (maHD, stt, tenDichVu, donViTinh, soLuong, donGia) VALUES ('HD334', 1, N'Thay ắc quy và kiểm tra củ đề', N'Gói', 1, 2000000);
+IF NOT EXISTS (SELECT 1 FROM DichVu WHERE maDV = 'DV047')
+    INSERT INTO DichVu (maDV, tenDV, moTa, donGia, soLanThucHien) VALUES ('DV047', N'Thay ắc quy và kiểm tra củ đề', N'Dịch vụ sửa chữa / bảo dưỡng', 2000000, 1);
 IF NOT EXISTS (SELECT 1 FROM ChiTietHoaDon WHERE maHD = 'HD334')
   INSERT INTO ChiTietHoaDon (maHD, maPT, tenPhuTung, donViTinh, soLuong, donGia) VALUES ('HD334', 'PT101', N'Vật tư linh kiện thay thế (Thay ắc quy và kiểm tra củ đề)', N'Bộ', 1, 4700000);
 
@@ -1620,8 +1625,8 @@ IF NOT EXISTS (SELECT 1 FROM PhieuSuaChua WHERE maPSC = 'SC335')
   INSERT INTO PhieuSuaChua (maPSC, maPTN, maNV, maKH, soVIN, ngayBD, ngayHoanThanhDuKien, trangThai) VALUES ('SC335', 'TN335', 'NV102', 'KH107', 'VN107A20107000107', '2026-09-28T09:00:00', '2026-09-28', 'HOAN_THANH');
 IF NOT EXISTS (SELECT 1 FROM HoaDon WHERE maHD = 'HD335')
   INSERT INTO HoaDon (maHD, maKH, maNV, ngayLap, hinhThucThanhToan, tienDichVu, tienPhuTung, giamGia, ghiChu, trangThai) VALUES ('HD335', 'KH107', 'NV05', '2026-09-28', 'CHUYEN_KHOAN', 1900000, 4600000, 0, N'Bảo dưỡng phanh và gầm', 'DA_THANH_TOAN');
-IF NOT EXISTS (SELECT 1 FROM ChiTietDichVuHoaDon WHERE maHD = 'HD335')
-  INSERT INTO ChiTietDichVuHoaDon (maHD, stt, tenDichVu, donViTinh, soLuong, donGia) VALUES ('HD335', 1, N'Bảo dưỡng phanh và gầm', N'Gói', 1, 1900000);
+IF NOT EXISTS (SELECT 1 FROM DichVu WHERE maDV = 'DV048')
+    INSERT INTO DichVu (maDV, tenDV, moTa, donGia, soLanThucHien) VALUES ('DV048', N'Bảo dưỡng phanh và gầm', N'Dịch vụ sửa chữa / bảo dưỡng', 1900000, 1);
 IF NOT EXISTS (SELECT 1 FROM ChiTietHoaDon WHERE maHD = 'HD335')
   INSERT INTO ChiTietHoaDon (maHD, maPT, tenPhuTung, donViTinh, soLuong, donGia) VALUES ('HD335', 'PT101', N'Vật tư linh kiện thay thế (Bảo dưỡng phanh và gầm)', N'Bộ', 1, 4600000);
 
@@ -1631,8 +1636,8 @@ IF NOT EXISTS (SELECT 1 FROM PhieuSuaChua WHERE maPSC = 'SC336')
   INSERT INTO PhieuSuaChua (maPSC, maPTN, maNV, maKH, soVIN, ngayBD, ngayHoanThanhDuKien, trangThai) VALUES ('SC336', 'TN336', 'NV02', 'KH112', 'VN112A20112000112', '2026-10-05T09:00:00', '2026-10-05', 'HOAN_THANH');
 IF NOT EXISTS (SELECT 1 FROM HoaDon WHERE maHD = 'HD336')
   INSERT INTO HoaDon (maHD, maKH, maNV, ngayLap, hinhThucThanhToan, tienDichVu, tienPhuTung, giamGia, ghiChu, trangThai) VALUES ('HD336', 'KH112', 'NV05', '2026-10-05', 'THE_POS', 3000000, 7500000, 0, N'Bảo dưỡng định kỳ 60.000km', 'DA_THANH_TOAN');
-IF NOT EXISTS (SELECT 1 FROM ChiTietDichVuHoaDon WHERE maHD = 'HD336')
-  INSERT INTO ChiTietDichVuHoaDon (maHD, stt, tenDichVu, donViTinh, soLuong, donGia) VALUES ('HD336', 1, N'Bảo dưỡng định kỳ 60.000km', N'Gói', 1, 3000000);
+IF NOT EXISTS (SELECT 1 FROM DichVu WHERE maDV = 'DV049')
+    INSERT INTO DichVu (maDV, tenDV, moTa, donGia, soLanThucHien) VALUES ('DV049', N'Bảo dưỡng định kỳ 60.000km', N'Dịch vụ sửa chữa / bảo dưỡng', 3000000, 1);
 IF NOT EXISTS (SELECT 1 FROM ChiTietHoaDon WHERE maHD = 'HD336')
   INSERT INTO ChiTietHoaDon (maHD, maPT, tenPhuTung, donViTinh, soLuong, donGia) VALUES ('HD336', 'PT101', N'Vật tư linh kiện thay thế (Bảo dưỡng định kỳ 60.000km)', N'Bộ', 1, 7500000);
 
@@ -1642,8 +1647,8 @@ IF NOT EXISTS (SELECT 1 FROM PhieuSuaChua WHERE maPSC = 'SC337')
   INSERT INTO PhieuSuaChua (maPSC, maPTN, maNV, maKH, soVIN, ngayBD, ngayHoanThanhDuKien, trangThai) VALUES ('SC337', 'TN337', 'NV101', 'KH120', 'VN120A20120000120', '2026-10-10T09:00:00', '2026-10-10', 'HOAN_THANH');
 IF NOT EXISTS (SELECT 1 FROM HoaDon WHERE maHD = 'HD337')
   INSERT INTO HoaDon (maHD, maKH, maNV, ngayLap, hinhThucThanhToan, tienDichVu, tienPhuTung, giamGia, ghiChu, trangThai) VALUES ('HD337', 'KH120', 'NV05', '2026-10-10', 'CHUYEN_KHOAN', 2500000, 6000000, 0, N'Thay lốp và cân mâm', 'DA_THANH_TOAN');
-IF NOT EXISTS (SELECT 1 FROM ChiTietDichVuHoaDon WHERE maHD = 'HD337')
-  INSERT INTO ChiTietDichVuHoaDon (maHD, stt, tenDichVu, donViTinh, soLuong, donGia) VALUES ('HD337', 1, N'Thay lốp và cân mâm', N'Gói', 1, 2500000);
+IF NOT EXISTS (SELECT 1 FROM DichVu WHERE maDV = 'DV050')
+    INSERT INTO DichVu (maDV, tenDV, moTa, donGia, soLanThucHien) VALUES ('DV050', N'Thay lốp và cân mâm', N'Dịch vụ sửa chữa / bảo dưỡng', 2500000, 1);
 IF NOT EXISTS (SELECT 1 FROM ChiTietHoaDon WHERE maHD = 'HD337')
   INSERT INTO ChiTietHoaDon (maHD, maPT, tenPhuTung, donViTinh, soLuong, donGia) VALUES ('HD337', 'PT101', N'Vật tư linh kiện thay thế (Thay lốp và cân mâm)', N'Bộ', 1, 6000000);
 
@@ -1653,8 +1658,8 @@ IF NOT EXISTS (SELECT 1 FROM PhieuSuaChua WHERE maPSC = 'SC338')
   INSERT INTO PhieuSuaChua (maPSC, maPTN, maNV, maKH, soVIN, ngayBD, ngayHoanThanhDuKien, trangThai) VALUES ('SC338', 'TN338', 'NV102', 'KH101', 'VN101A20101000101', '2026-11-02T09:00:00', '2026-11-02', 'HOAN_THANH');
 IF NOT EXISTS (SELECT 1 FROM HoaDon WHERE maHD = 'HD338')
   INSERT INTO HoaDon (maHD, maKH, maNV, ngayLap, hinhThucThanhToan, tienDichVu, tienPhuTung, giamGia, ghiChu, trangThai) VALUES ('HD338', 'KH101', 'NV05', '2026-11-02', 'TIEN_MAT', 2200000, 5400000, 0, N'Bảo dưỡng đầu đông', 'DA_THANH_TOAN');
-IF NOT EXISTS (SELECT 1 FROM ChiTietDichVuHoaDon WHERE maHD = 'HD338')
-  INSERT INTO ChiTietDichVuHoaDon (maHD, stt, tenDichVu, donViTinh, soLuong, donGia) VALUES ('HD338', 1, N'Bảo dưỡng đầu đông', N'Gói', 1, 2200000);
+IF NOT EXISTS (SELECT 1 FROM DichVu WHERE maDV = 'DV051')
+    INSERT INTO DichVu (maDV, tenDV, moTa, donGia, soLanThucHien) VALUES ('DV051', N'Bảo dưỡng đầu đông', N'Dịch vụ sửa chữa / bảo dưỡng', 2200000, 1);
 IF NOT EXISTS (SELECT 1 FROM ChiTietHoaDon WHERE maHD = 'HD338')
   INSERT INTO ChiTietHoaDon (maHD, maPT, tenPhuTung, donViTinh, soLuong, donGia) VALUES ('HD338', 'PT101', N'Vật tư linh kiện thay thế (Bảo dưỡng đầu đông)', N'Bộ', 1, 5400000);
 
@@ -1664,8 +1669,8 @@ IF NOT EXISTS (SELECT 1 FROM PhieuSuaChua WHERE maPSC = 'SC339')
   INSERT INTO PhieuSuaChua (maPSC, maPTN, maNV, maKH, soVIN, ngayBD, ngayHoanThanhDuKien, trangThai) VALUES ('SC339', 'TN339', 'NV02', 'KH102', 'VN102A20102000102', '2026-11-05T09:00:00', '2026-11-05', 'HOAN_THANH');
 IF NOT EXISTS (SELECT 1 FROM HoaDon WHERE maHD = 'HD339')
   INSERT INTO HoaDon (maHD, maKH, maNV, ngayLap, hinhThucThanhToan, tienDichVu, tienPhuTung, giamGia, ghiChu, trangThai) VALUES ('HD339', 'KH102', 'NV05', '2026-11-05', 'CHUYEN_KHOAN', 1800000, 4200000, 0, N'Bảo dưỡng định kỳ và thay lọc nhớt', 'DA_THANH_TOAN');
-IF NOT EXISTS (SELECT 1 FROM ChiTietDichVuHoaDon WHERE maHD = 'HD339')
-  INSERT INTO ChiTietDichVuHoaDon (maHD, stt, tenDichVu, donViTinh, soLuong, donGia) VALUES ('HD339', 1, N'Bảo dưỡng định kỳ và thay lọc nhớt', N'Gói', 1, 1800000);
+IF NOT EXISTS (SELECT 1 FROM DichVu WHERE maDV = 'DV052')
+    INSERT INTO DichVu (maDV, tenDV, moTa, donGia, soLanThucHien) VALUES ('DV052', N'Bảo dưỡng định kỳ và thay lọc nhớt', N'Dịch vụ sửa chữa / bảo dưỡng', 1800000, 1);
 IF NOT EXISTS (SELECT 1 FROM ChiTietHoaDon WHERE maHD = 'HD339')
   INSERT INTO ChiTietHoaDon (maHD, maPT, tenPhuTung, donViTinh, soLuong, donGia) VALUES ('HD339', 'PT101', N'Vật tư linh kiện thay thế (Bảo dưỡng định kỳ và thay lọc nhớt)', N'Bộ', 1, 4200000);
 
@@ -1675,8 +1680,8 @@ IF NOT EXISTS (SELECT 1 FROM PhieuSuaChua WHERE maPSC = 'SC2501')
   INSERT INTO PhieuSuaChua (maPSC, maPTN, maNV, maKH, soVIN, ngayBD, ngayHoanThanhDuKien, trangThai) VALUES ('SC2501', 'TN2501', 'NV02', 'KH001', 'VN001A12345000001', '2025-01-15T09:00:00', '2025-01-15', 'HOAN_THANH');
 IF NOT EXISTS (SELECT 1 FROM HoaDon WHERE maHD = 'HD2501')
   INSERT INTO HoaDon (maHD, maKH, maNV, ngayLap, hinhThucThanhToan, tienDichVu, tienPhuTung, giamGia, ghiChu, trangThai) VALUES ('HD2501', 'KH001', 'NV05', '2025-01-15', 'TIEN_MAT', 4500000, 12500000, 0, N'Bảo dưỡng định kỳ 2025', 'DA_THANH_TOAN');
-IF NOT EXISTS (SELECT 1 FROM ChiTietDichVuHoaDon WHERE maHD = 'HD2501')
-  INSERT INTO ChiTietDichVuHoaDon (maHD, stt, tenDichVu, donViTinh, soLuong, donGia) VALUES ('HD2501', 1, N'Bảo dưỡng định kỳ 2025', N'Gói', 1, 4500000);
+IF NOT EXISTS (SELECT 1 FROM DichVu WHERE maDV = 'DV053')
+    INSERT INTO DichVu (maDV, tenDV, moTa, donGia, soLanThucHien) VALUES ('DV053', N'Bảo dưỡng định kỳ 2025', N'Dịch vụ sửa chữa / bảo dưỡng', 4500000, 1);
 IF NOT EXISTS (SELECT 1 FROM ChiTietHoaDon WHERE maHD = 'HD2501')
   INSERT INTO ChiTietHoaDon (maHD, maPT, tenPhuTung, donViTinh, soLuong, donGia) VALUES ('HD2501', 'PT101', N'Vật tư linh kiện thay thế (Bảo dưỡng định kỳ 2025)', N'Bộ', 1, 12500000);
 
@@ -1686,8 +1691,8 @@ IF NOT EXISTS (SELECT 1 FROM PhieuSuaChua WHERE maPSC = 'SC2502')
   INSERT INTO PhieuSuaChua (maPSC, maPTN, maNV, maKH, soVIN, ngayBD, ngayHoanThanhDuKien, trangThai) VALUES ('SC2502', 'TN2502', 'NV02', 'KH002', 'VN002A67890000002', '2025-02-18T09:00:00', '2025-02-18', 'HOAN_THANH');
 IF NOT EXISTS (SELECT 1 FROM HoaDon WHERE maHD = 'HD2502')
   INSERT INTO HoaDon (maHD, maKH, maNV, ngayLap, hinhThucThanhToan, tienDichVu, tienPhuTung, giamGia, ghiChu, trangThai) VALUES ('HD2502', 'KH002', 'NV05', '2025-02-18', 'CHUYEN_KHOAN', 3800000, 11200000, 0, N'Bảo dưỡng hệ thống phanh', 'DA_THANH_TOAN');
-IF NOT EXISTS (SELECT 1 FROM ChiTietDichVuHoaDon WHERE maHD = 'HD2502')
-  INSERT INTO ChiTietDichVuHoaDon (maHD, stt, tenDichVu, donViTinh, soLuong, donGia) VALUES ('HD2502', 1, N'Bảo dưỡng hệ thống phanh', N'Gói', 1, 3800000);
+IF NOT EXISTS (SELECT 1 FROM DichVu WHERE maDV = 'DV054')
+    INSERT INTO DichVu (maDV, tenDV, moTa, donGia, soLanThucHien) VALUES ('DV054', N'Bảo dưỡng hệ thống phanh', N'Dịch vụ sửa chữa / bảo dưỡng', 3800000, 1);
 IF NOT EXISTS (SELECT 1 FROM ChiTietHoaDon WHERE maHD = 'HD2502')
   INSERT INTO ChiTietHoaDon (maHD, maPT, tenPhuTung, donViTinh, soLuong, donGia) VALUES ('HD2502', 'PT101', N'Vật tư linh kiện thay thế (Bảo dưỡng hệ thống phanh)', N'Bộ', 1, 11200000);
 
@@ -1697,8 +1702,8 @@ IF NOT EXISTS (SELECT 1 FROM PhieuSuaChua WHERE maPSC = 'SC2503')
   INSERT INTO PhieuSuaChua (maPSC, maPTN, maNV, maKH, soVIN, ngayBD, ngayHoanThanhDuKien, trangThai) VALUES ('SC2503', 'TN2503', 'NV101', 'KH101', 'VN101A20101000101', '2025-03-20T09:00:00', '2025-03-20', 'HOAN_THANH');
 IF NOT EXISTS (SELECT 1 FROM HoaDon WHERE maHD = 'HD2503')
   INSERT INTO HoaDon (maHD, maKH, maNV, ngayLap, hinhThucThanhToan, tienDichVu, tienPhuTung, giamGia, ghiChu, trangThai) VALUES ('HD2503', 'KH101', 'NV05', '2025-03-20', 'TIEN_MAT', 5200000, 14800000, 0, N'Thay giảm xóc và lốp', 'DA_THANH_TOAN');
-IF NOT EXISTS (SELECT 1 FROM ChiTietDichVuHoaDon WHERE maHD = 'HD2503')
-  INSERT INTO ChiTietDichVuHoaDon (maHD, stt, tenDichVu, donViTinh, soLuong, donGia) VALUES ('HD2503', 1, N'Thay giảm xóc và lốp', N'Gói', 1, 5200000);
+IF NOT EXISTS (SELECT 1 FROM DichVu WHERE maDV = 'DV055')
+    INSERT INTO DichVu (maDV, tenDV, moTa, donGia, soLanThucHien) VALUES ('DV055', N'Thay giảm xóc và lốp', N'Dịch vụ sửa chữa / bảo dưỡng', 5200000, 1);
 IF NOT EXISTS (SELECT 1 FROM ChiTietHoaDon WHERE maHD = 'HD2503')
   INSERT INTO ChiTietHoaDon (maHD, maPT, tenPhuTung, donViTinh, soLuong, donGia) VALUES ('HD2503', 'PT101', N'Vật tư linh kiện thay thế (Thay giảm xóc và lốp)', N'Bộ', 1, 14800000);
 
@@ -1708,8 +1713,8 @@ IF NOT EXISTS (SELECT 1 FROM PhieuSuaChua WHERE maPSC = 'SC2504')
   INSERT INTO PhieuSuaChua (maPSC, maPTN, maNV, maKH, soVIN, ngayBD, ngayHoanThanhDuKien, trangThai) VALUES ('SC2504', 'TN2504', 'NV102', 'KH102', 'VN102A20102000102', '2025-04-12T09:00:00', '2025-04-12', 'HOAN_THANH');
 IF NOT EXISTS (SELECT 1 FROM HoaDon WHERE maHD = 'HD2504')
   INSERT INTO HoaDon (maHD, maKH, maNV, ngayLap, hinhThucThanhToan, tienDichVu, tienPhuTung, giamGia, ghiChu, trangThai) VALUES ('HD2504', 'KH102', 'NV05', '2025-04-12', 'THE_POS', 6100000, 16200000, 0, N'Bảo dưỡng tổng thể đón hè 2025', 'DA_THANH_TOAN');
-IF NOT EXISTS (SELECT 1 FROM ChiTietDichVuHoaDon WHERE maHD = 'HD2504')
-  INSERT INTO ChiTietDichVuHoaDon (maHD, stt, tenDichVu, donViTinh, soLuong, donGia) VALUES ('HD2504', 1, N'Bảo dưỡng tổng thể đón hè 2025', N'Gói', 1, 6100000);
+IF NOT EXISTS (SELECT 1 FROM DichVu WHERE maDV = 'DV056')
+    INSERT INTO DichVu (maDV, tenDV, moTa, donGia, soLanThucHien) VALUES ('DV056', N'Bảo dưỡng tổng thể đón hè 2025', N'Dịch vụ sửa chữa / bảo dưỡng', 6100000, 1);
 IF NOT EXISTS (SELECT 1 FROM ChiTietHoaDon WHERE maHD = 'HD2504')
   INSERT INTO ChiTietHoaDon (maHD, maPT, tenPhuTung, donViTinh, soLuong, donGia) VALUES ('HD2504', 'PT101', N'Vật tư linh kiện thay thế (Bảo dưỡng tổng thể đón hè 2025)', N'Bộ', 1, 16200000);
 
@@ -1719,8 +1724,8 @@ IF NOT EXISTS (SELECT 1 FROM PhieuSuaChua WHERE maPSC = 'SC2505')
   INSERT INTO PhieuSuaChua (maPSC, maPTN, maNV, maKH, soVIN, ngayBD, ngayHoanThanhDuKien, trangThai) VALUES ('SC2505', 'TN2505', 'NV02', 'KH103', 'VN103A20103000103', '2025-05-15T09:00:00', '2025-05-15', 'HOAN_THANH');
 IF NOT EXISTS (SELECT 1 FROM HoaDon WHERE maHD = 'HD2505')
   INSERT INTO HoaDon (maHD, maKH, maNV, ngayLap, hinhThucThanhToan, tienDichVu, tienPhuTung, giamGia, ghiChu, trangThai) VALUES ('HD2505', 'KH103', 'NV05', '2025-05-15', 'CHUYEN_KHOAN', 7200000, 18500000, 0, N'Đại tu điều hòa và làm mát', 'DA_THANH_TOAN');
-IF NOT EXISTS (SELECT 1 FROM ChiTietDichVuHoaDon WHERE maHD = 'HD2505')
-  INSERT INTO ChiTietDichVuHoaDon (maHD, stt, tenDichVu, donViTinh, soLuong, donGia) VALUES ('HD2505', 1, N'Đại tu điều hòa và làm mát', N'Gói', 1, 7200000);
+IF NOT EXISTS (SELECT 1 FROM DichVu WHERE maDV = 'DV057')
+    INSERT INTO DichVu (maDV, tenDV, moTa, donGia, soLanThucHien) VALUES ('DV057', N'Đại tu điều hòa và làm mát', N'Dịch vụ sửa chữa / bảo dưỡng', 7200000, 1);
 IF NOT EXISTS (SELECT 1 FROM ChiTietHoaDon WHERE maHD = 'HD2505')
   INSERT INTO ChiTietHoaDon (maHD, maPT, tenPhuTung, donViTinh, soLuong, donGia) VALUES ('HD2505', 'PT101', N'Vật tư linh kiện thay thế (Đại tu điều hòa và làm mát)', N'Bộ', 1, 18500000);
 
@@ -1730,8 +1735,8 @@ IF NOT EXISTS (SELECT 1 FROM PhieuSuaChua WHERE maPSC = 'SC2506')
   INSERT INTO PhieuSuaChua (maPSC, maPTN, maNV, maKH, soVIN, ngayBD, ngayHoanThanhDuKien, trangThai) VALUES ('SC2506', 'TN2506', 'NV101', 'KH104', 'VN104A20104000104', '2025-06-18T09:00:00', '2025-06-18', 'HOAN_THANH');
 IF NOT EXISTS (SELECT 1 FROM HoaDon WHERE maHD = 'HD2506')
   INSERT INTO HoaDon (maHD, maKH, maNV, ngayLap, hinhThucThanhToan, tienDichVu, tienPhuTung, giamGia, ghiChu, trangThai) VALUES ('HD2506', 'KH104', 'NV05', '2025-06-18', 'TIEN_MAT', 7900000, 20100000, 0, N'Bảo dưỡng gầm xe', 'DA_THANH_TOAN');
-IF NOT EXISTS (SELECT 1 FROM ChiTietDichVuHoaDon WHERE maHD = 'HD2506')
-  INSERT INTO ChiTietDichVuHoaDon (maHD, stt, tenDichVu, donViTinh, soLuong, donGia) VALUES ('HD2506', 1, N'Bảo dưỡng gầm xe', N'Gói', 1, 7900000);
+IF NOT EXISTS (SELECT 1 FROM DichVu WHERE maDV = 'DV058')
+    INSERT INTO DichVu (maDV, tenDV, moTa, donGia, soLanThucHien) VALUES ('DV058', N'Bảo dưỡng gầm xe', N'Dịch vụ sửa chữa / bảo dưỡng', 7900000, 1);
 IF NOT EXISTS (SELECT 1 FROM ChiTietHoaDon WHERE maHD = 'HD2506')
   INSERT INTO ChiTietHoaDon (maHD, maPT, tenPhuTung, donViTinh, soLuong, donGia) VALUES ('HD2506', 'PT101', N'Vật tư linh kiện thay thế (Bảo dưỡng gầm xe)', N'Bộ', 1, 20100000);
 
@@ -1741,8 +1746,8 @@ IF NOT EXISTS (SELECT 1 FROM PhieuSuaChua WHERE maPSC = 'SC2507')
   INSERT INTO PhieuSuaChua (maPSC, maPTN, maNV, maKH, soVIN, ngayBD, ngayHoanThanhDuKien, trangThai) VALUES ('SC2507', 'TN2507', 'NV102', 'KH105', 'VN105A20105000105', '2025-07-22T09:00:00', '2025-07-22', 'HOAN_THANH');
 IF NOT EXISTS (SELECT 1 FROM HoaDon WHERE maHD = 'HD2507')
   INSERT INTO HoaDon (maHD, maKH, maNV, ngayLap, hinhThucThanhToan, tienDichVu, tienPhuTung, giamGia, ghiChu, trangThai) VALUES ('HD2507', 'KH105', 'NV05', '2025-07-22', 'THE_POS', 6800000, 17200000, 0, N'Bảo dưỡng cấp 3', 'DA_THANH_TOAN');
-IF NOT EXISTS (SELECT 1 FROM ChiTietDichVuHoaDon WHERE maHD = 'HD2507')
-  INSERT INTO ChiTietDichVuHoaDon (maHD, stt, tenDichVu, donViTinh, soLuong, donGia) VALUES ('HD2507', 1, N'Bảo dưỡng cấp 3', N'Gói', 1, 6800000);
+IF NOT EXISTS (SELECT 1 FROM DichVu WHERE maDV = 'DV059')
+    INSERT INTO DichVu (maDV, tenDV, moTa, donGia, soLanThucHien) VALUES ('DV059', N'Bảo dưỡng cấp 3', N'Dịch vụ sửa chữa / bảo dưỡng', 6800000, 1);
 IF NOT EXISTS (SELECT 1 FROM ChiTietHoaDon WHERE maHD = 'HD2507')
   INSERT INTO ChiTietHoaDon (maHD, maPT, tenPhuTung, donViTinh, soLuong, donGia) VALUES ('HD2507', 'PT101', N'Vật tư linh kiện thay thế (Bảo dưỡng cấp 3)', N'Bộ', 1, 17200000);
 
@@ -1752,8 +1757,8 @@ IF NOT EXISTS (SELECT 1 FROM PhieuSuaChua WHERE maPSC = 'SC2508')
   INSERT INTO PhieuSuaChua (maPSC, maPTN, maNV, maKH, soVIN, ngayBD, ngayHoanThanhDuKien, trangThai) VALUES ('SC2508', 'TN2508', 'NV02', 'KH106', 'VN106A20106000106', '2025-08-19T09:00:00', '2025-08-19', 'HOAN_THANH');
 IF NOT EXISTS (SELECT 1 FROM HoaDon WHERE maHD = 'HD2508')
   INSERT INTO HoaDon (maHD, maKH, maNV, ngayLap, hinhThucThanhToan, tienDichVu, tienPhuTung, giamGia, ghiChu, trangThai) VALUES ('HD2508', 'KH106', 'NV05', '2025-08-19', 'CHUYEN_KHOAN', 7500000, 19300000, 0, N'Thay ắc quy và bảo dưỡng điện', 'DA_THANH_TOAN');
-IF NOT EXISTS (SELECT 1 FROM ChiTietDichVuHoaDon WHERE maHD = 'HD2508')
-  INSERT INTO ChiTietDichVuHoaDon (maHD, stt, tenDichVu, donViTinh, soLuong, donGia) VALUES ('HD2508', 1, N'Thay ắc quy và bảo dưỡng điện', N'Gói', 1, 7500000);
+IF NOT EXISTS (SELECT 1 FROM DichVu WHERE maDV = 'DV060')
+    INSERT INTO DichVu (maDV, tenDV, moTa, donGia, soLanThucHien) VALUES ('DV060', N'Thay ắc quy và bảo dưỡng điện', N'Dịch vụ sửa chữa / bảo dưỡng', 7500000, 1);
 IF NOT EXISTS (SELECT 1 FROM ChiTietHoaDon WHERE maHD = 'HD2508')
   INSERT INTO ChiTietHoaDon (maHD, maPT, tenPhuTung, donViTinh, soLuong, donGia) VALUES ('HD2508', 'PT101', N'Vật tư linh kiện thay thế (Thay ắc quy và bảo dưỡng điện)', N'Bộ', 1, 19300000);
 
@@ -1763,8 +1768,8 @@ IF NOT EXISTS (SELECT 1 FROM PhieuSuaChua WHERE maPSC = 'SC2509')
   INSERT INTO PhieuSuaChua (maPSC, maPTN, maNV, maKH, soVIN, ngayBD, ngayHoanThanhDuKien, trangThai) VALUES ('SC2509', 'TN2509', 'NV101', 'KH107', 'VN107A20107000107', '2025-09-14T09:00:00', '2025-09-14', 'HOAN_THANH');
 IF NOT EXISTS (SELECT 1 FROM HoaDon WHERE maHD = 'HD2509')
   INSERT INTO HoaDon (maHD, maKH, maNV, ngayLap, hinhThucThanhToan, tienDichVu, tienPhuTung, giamGia, ghiChu, trangThai) VALUES ('HD2509', 'KH107', 'NV05', '2025-09-14', 'TIEN_MAT', 8200000, 21500000, 0, N'Bảo dưỡng lớn định kỳ', 'DA_THANH_TOAN');
-IF NOT EXISTS (SELECT 1 FROM ChiTietDichVuHoaDon WHERE maHD = 'HD2509')
-  INSERT INTO ChiTietDichVuHoaDon (maHD, stt, tenDichVu, donViTinh, soLuong, donGia) VALUES ('HD2509', 1, N'Bảo dưỡng lớn định kỳ', N'Gói', 1, 8200000);
+IF NOT EXISTS (SELECT 1 FROM DichVu WHERE maDV = 'DV061')
+    INSERT INTO DichVu (maDV, tenDV, moTa, donGia, soLanThucHien) VALUES ('DV061', N'Bảo dưỡng lớn định kỳ', N'Dịch vụ sửa chữa / bảo dưỡng', 8200000, 1);
 IF NOT EXISTS (SELECT 1 FROM ChiTietHoaDon WHERE maHD = 'HD2509')
   INSERT INTO ChiTietHoaDon (maHD, maPT, tenPhuTung, donViTinh, soLuong, donGia) VALUES ('HD2509', 'PT101', N'Vật tư linh kiện thay thế (Bảo dưỡng lớn định kỳ)', N'Bộ', 1, 21500000);
 
@@ -1774,8 +1779,8 @@ IF NOT EXISTS (SELECT 1 FROM PhieuSuaChua WHERE maPSC = 'SC2510')
   INSERT INTO PhieuSuaChua (maPSC, maPTN, maNV, maKH, soVIN, ngayBD, ngayHoanThanhDuKien, trangThai) VALUES ('SC2510', 'TN2510', 'NV102', 'KH108', 'VN108A20108000108', '2025-10-16T09:00:00', '2025-10-16', 'HOAN_THANH');
 IF NOT EXISTS (SELECT 1 FROM HoaDon WHERE maHD = 'HD2510')
   INSERT INTO HoaDon (maHD, maKH, maNV, ngayLap, hinhThucThanhToan, tienDichVu, tienPhuTung, giamGia, ghiChu, trangThai) VALUES ('HD2510', 'KH108', 'NV05', '2025-10-16', 'CHUYEN_KHOAN', 8900000, 23000000, 0, N'Bảo dưỡng phanh và lái', 'DA_THANH_TOAN');
-IF NOT EXISTS (SELECT 1 FROM ChiTietDichVuHoaDon WHERE maHD = 'HD2510')
-  INSERT INTO ChiTietDichVuHoaDon (maHD, stt, tenDichVu, donViTinh, soLuong, donGia) VALUES ('HD2510', 1, N'Bảo dưỡng phanh và lái', N'Gói', 1, 8900000);
+IF NOT EXISTS (SELECT 1 FROM DichVu WHERE maDV = 'DV062')
+    INSERT INTO DichVu (maDV, tenDV, moTa, donGia, soLanThucHien) VALUES ('DV062', N'Bảo dưỡng phanh và lái', N'Dịch vụ sửa chữa / bảo dưỡng', 8900000, 1);
 IF NOT EXISTS (SELECT 1 FROM ChiTietHoaDon WHERE maHD = 'HD2510')
   INSERT INTO ChiTietHoaDon (maHD, maPT, tenPhuTung, donViTinh, soLuong, donGia) VALUES ('HD2510', 'PT101', N'Vật tư linh kiện thay thế (Bảo dưỡng phanh và lái)', N'Bộ', 1, 23000000);
 
@@ -1785,8 +1790,8 @@ IF NOT EXISTS (SELECT 1 FROM PhieuSuaChua WHERE maPSC = 'SC2511')
   INSERT INTO PhieuSuaChua (maPSC, maPTN, maNV, maKH, soVIN, ngayBD, ngayHoanThanhDuKien, trangThai) VALUES ('SC2511', 'TN2511', 'NV02', 'KH109', 'VN109A20109000109', '2025-11-20T09:00:00', '2025-11-20', 'HOAN_THANH');
 IF NOT EXISTS (SELECT 1 FROM HoaDon WHERE maHD = 'HD2511')
   INSERT INTO HoaDon (maHD, maKH, maNV, ngayLap, hinhThucThanhToan, tienDichVu, tienPhuTung, giamGia, ghiChu, trangThai) VALUES ('HD2511', 'KH109', 'NV05', '2025-11-20', 'THE_POS', 9500000, 24500000, 0, N'Đại tu động cơ', 'DA_THANH_TOAN');
-IF NOT EXISTS (SELECT 1 FROM ChiTietDichVuHoaDon WHERE maHD = 'HD2511')
-  INSERT INTO ChiTietDichVuHoaDon (maHD, stt, tenDichVu, donViTinh, soLuong, donGia) VALUES ('HD2511', 1, N'Đại tu động cơ', N'Gói', 1, 9500000);
+IF NOT EXISTS (SELECT 1 FROM DichVu WHERE maDV = 'DV063')
+    INSERT INTO DichVu (maDV, tenDV, moTa, donGia, soLanThucHien) VALUES ('DV063', N'Đại tu động cơ', N'Dịch vụ sửa chữa / bảo dưỡng', 9500000, 1);
 IF NOT EXISTS (SELECT 1 FROM ChiTietHoaDon WHERE maHD = 'HD2511')
   INSERT INTO ChiTietHoaDon (maHD, maPT, tenPhuTung, donViTinh, soLuong, donGia) VALUES ('HD2511', 'PT101', N'Vật tư linh kiện thay thế (Đại tu động cơ)', N'Bộ', 1, 24500000);
 
@@ -1796,8 +1801,8 @@ IF NOT EXISTS (SELECT 1 FROM PhieuSuaChua WHERE maPSC = 'SC2512')
   INSERT INTO PhieuSuaChua (maPSC, maPTN, maNV, maKH, soVIN, ngayBD, ngayHoanThanhDuKien, trangThai) VALUES ('SC2512', 'TN2512', 'NV101', 'KH110', 'VN110A20110000110', '2025-12-22T09:00:00', '2025-12-22', 'HOAN_THANH');
 IF NOT EXISTS (SELECT 1 FROM HoaDon WHERE maHD = 'HD2512')
   INSERT INTO HoaDon (maHD, maKH, maNV, ngayLap, hinhThucThanhToan, tienDichVu, tienPhuTung, giamGia, ghiChu, trangThai) VALUES ('HD2512', 'KH110', 'NV05', '2025-12-22', 'CHUYEN_KHOAN', 10200000, 26800000, 0, N'Bảo dưỡng đón tết 2025', 'DA_THANH_TOAN');
-IF NOT EXISTS (SELECT 1 FROM ChiTietDichVuHoaDon WHERE maHD = 'HD2512')
-  INSERT INTO ChiTietDichVuHoaDon (maHD, stt, tenDichVu, donViTinh, soLuong, donGia) VALUES ('HD2512', 1, N'Bảo dưỡng đón tết 2025', N'Gói', 1, 10200000);
+IF NOT EXISTS (SELECT 1 FROM DichVu WHERE maDV = 'DV064')
+    INSERT INTO DichVu (maDV, tenDV, moTa, donGia, soLanThucHien) VALUES ('DV064', N'Bảo dưỡng đón tết 2025', N'Dịch vụ sửa chữa / bảo dưỡng', 10200000, 1);
 IF NOT EXISTS (SELECT 1 FROM ChiTietHoaDon WHERE maHD = 'HD2512')
   INSERT INTO ChiTietHoaDon (maHD, maPT, tenPhuTung, donViTinh, soLuong, donGia) VALUES ('HD2512', 'PT101', N'Vật tư linh kiện thay thế (Bảo dưỡng đón tết 2025)', N'Bộ', 1, 26800000);
 
@@ -1828,4 +1833,75 @@ GO
 
 
 PRINT N'Hoàn tất nạp CSDL QuanLySuaChuaXe thành công!';
+GO
+
+-- ============================================================
+-- PHẦN V: CẬP NHẬT HOÀN THÀNH CÁC PHIẾU CŨ & 5 HỒ SƠ MẪU THỰC TẾ (TN401..TN405)
+-- ============================================================
+USE QuanLySuaChuaXe;
+GO
+
+UPDATE PhieuTiepNhan SET trangThaiXe = N'Hoàn thành' WHERE maPTN NOT IN ('TN401','TN402','TN403','TN404','TN405');
+UPDATE PhieuSuaChua SET trangThai = N'HOAN_THANH' WHERE maPSC NOT IN ('SC401','SC402','SC403','SC404','SC405');
+UPDATE ChiTietSuaChua SET trangThai = N'DA_HOAN_THANH' WHERE maPSC NOT IN ('SC401','SC402','SC403','SC404','SC405');
+GO
+
+IF NOT EXISTS (SELECT 1 FROM PhieuTiepNhan WHERE maPTN = 'TN401')
+    INSERT INTO PhieuTiepNhan (maPTN, maNV, maKH, soVIN, ngayTN, yeuCauSC, trangThaiXe)
+    VALUES ('TN401', 'NV01', 'KH001', 'VN001A12345000001', GETDATE(), N'Bảo dưỡng định kỳ 20.000km, thay dầu và lọc nhớt', N'Đang sửa');
+IF NOT EXISTS (SELECT 1 FROM PhieuTiepNhan WHERE maPTN = 'TN402')
+    INSERT INTO PhieuTiepNhan (maPTN, maNV, maKH, soVIN, ngayTN, yeuCauSC, trangThaiXe)
+    VALUES ('TN402', 'NV01', 'KH002', 'VN002A67890000002', GETDATE(), N'Kiểm tra hệ thống phanh và thay bộ bugi đánh lửa', N'Chờ phụ tùng');
+IF NOT EXISTS (SELECT 1 FROM PhieuTiepNhan WHERE maPTN = 'TN403')
+    INSERT INTO PhieuTiepNhan (maPTN, maNV, maKH, soVIN, ngayTN, yeuCauSC, trangThaiXe)
+    VALUES ('TN403', 'NV01', 'KH101', 'VN101A20101000101', GETDATE(), N'Thay lọc gió động cơ và vệ sinh họng ga', N'Chờ tiếp nhận');
+IF NOT EXISTS (SELECT 1 FROM PhieuTiepNhan WHERE maPTN = 'TN404')
+    INSERT INTO PhieuTiepNhan (maPTN, maNV, maKH, soVIN, ngayTN, yeuCauSC, trangThaiXe)
+    VALUES ('TN404', 'NV01', 'KH102', 'VN102A20102000102', GETDATE(), N'Bảo dưỡng gầm xe và cân chỉnh thước lái', N'Hoàn thành');
+IF NOT EXISTS (SELECT 1 FROM PhieuTiepNhan WHERE maPTN = 'TN405')
+    INSERT INTO PhieuTiepNhan (maPTN, maNV, maKH, soVIN, ngayTN, yeuCauSC, trangThaiXe)
+    VALUES ('TN405', 'NV01', 'KH103', 'VN103A20103000103', GETDATE(), N'Thay dầu máy tổng hợp và kiểm tra hệ thống điều hòa', N'Hoàn thành');
+GO
+
+IF NOT EXISTS (SELECT 1 FROM PhieuSuaChua WHERE maPSC = 'SC401')
+    INSERT INTO PhieuSuaChua (maPSC, maPTN, maNV, maKH, soVIN, ngayBD, ngayHoanThanhDuKien, ghiChu, trangThai)
+    VALUES ('SC401', 'TN401', 'NV02', 'KH001', 'VN001A12345000001', GETDATE(), DATEADD(day, 1, CAST(GETDATE() AS DATE)), N'Đang thay dầu & lọc nhớt', N'DANG_SUA');
+IF NOT EXISTS (SELECT 1 FROM PhieuSuaChua WHERE maPSC = 'SC402')
+    INSERT INTO PhieuSuaChua (maPSC, maPTN, maNV, maKH, soVIN, ngayBD, ngayHoanThanhDuKien, ghiChu, trangThai)
+    VALUES ('SC402', 'TN402', 'NV101', 'KH002', 'VN002A67890000002', GETDATE(), DATEADD(day, 2, CAST(GETDATE() AS DATE)), N'Chờ xuất bugi từ kho', N'CHO_SUA');
+IF NOT EXISTS (SELECT 1 FROM PhieuSuaChua WHERE maPSC = 'SC403')
+    INSERT INTO PhieuSuaChua (maPSC, maPTN, maNV, maKH, soVIN, ngayBD, ngayHoanThanhDuKien, ghiChu, trangThai)
+    VALUES ('SC403', 'TN403', NULL, 'KH101', 'VN101A20101000101', GETDATE(), DATEADD(day, 1, CAST(GETDATE() AS DATE)), N'Chờ phân công KTV', N'CHO_KTV');
+IF NOT EXISTS (SELECT 1 FROM PhieuSuaChua WHERE maPSC = 'SC404')
+    INSERT INTO PhieuSuaChua (maPSC, maPTN, maNV, maKH, soVIN, ngayBD, ngayHoanThanhDuKien, ghiChu, trangThai)
+    VALUES ('SC404', 'TN404', 'NV102', 'KH102', 'VN102A20102000102', GETDATE(), CAST(GETDATE() AS DATE), N'Đã hoàn tất bảo dưỡng gầm, chờ thanh toán', N'HOAN_THANH');
+IF NOT EXISTS (SELECT 1 FROM PhieuSuaChua WHERE maPSC = 'SC405')
+    INSERT INTO PhieuSuaChua (maPSC, maPTN, maNV, maKH, soVIN, ngayBD, ngayHoanThanhDuKien, ghiChu, trangThai)
+    VALUES ('SC405', 'TN405', 'NV02', 'KH103', 'VN103A20103000103', GETDATE(), CAST(GETDATE() AS DATE), N'Đã hoàn tất thay dầu & kiểm tra điều hòa, chờ thanh toán', N'HOAN_THANH');
+GO
+
+IF NOT EXISTS (SELECT 1 FROM ChiTietSuaChua WHERE maPSC = 'SC401' AND maPT = 'PT001')
+    INSERT INTO ChiTietSuaChua (maPSC, maPT, noiDungSC, tenPhuTung, soLuong, donGia, trangThai) VALUES ('SC401', 'PT001', N'Thay lọc dầu động cơ', N'Lọc dầu động cơ', 1, 150000, N'DANG_THUC_HIEN');
+IF NOT EXISTS (SELECT 1 FROM ChiTietSuaChua WHERE maPSC = 'SC401' AND maPT = 'PT004')
+    INSERT INTO ChiTietSuaChua (maPSC, maPT, noiDungSC, tenPhuTung, soLuong, donGia, trangThai) VALUES ('SC401', 'PT004', N'Thay dầu động cơ 4 lít', N'Dầu động cơ cao cấp', 4, 120000, N'DANG_THUC_HIEN');
+IF NOT EXISTS (SELECT 1 FROM ChiTietSuaChua WHERE maPSC = 'SC402' AND maPT = 'PT003')
+    INSERT INTO ChiTietSuaChua (maPSC, maPT, noiDungSC, tenPhuTung, soLuong, donGia, trangThai) VALUES ('SC402', 'PT003', N'Thay 4 bugi đánh lửa', N'Bugi đánh lửa', 4, 85000, N'CHO_THUC_HIEN');
+IF NOT EXISTS (SELECT 1 FROM ChiTietSuaChua WHERE maPSC = 'SC404' AND maPT = 'PT002')
+    INSERT INTO ChiTietSuaChua (maPSC, maPT, noiDungSC, tenPhuTung, soLuong, donGia, trangThai) VALUES ('SC404', 'PT002', N'Thay lọc gió động cơ', N'Lọc gió động cơ', 1, 180000, N'DA_HOAN_THANH');
+IF NOT EXISTS (SELECT 1 FROM ChiTietSuaChua WHERE maPSC = 'SC405' AND maPT = 'PT001')
+    INSERT INTO ChiTietSuaChua (maPSC, maPT, noiDungSC, tenPhuTung, soLuong, donGia, trangThai) VALUES ('SC405', 'PT001', N'Thay lọc dầu động cơ', N'Lọc dầu động cơ', 1, 150000, N'DA_HOAN_THANH');
+IF NOT EXISTS (SELECT 1 FROM ChiTietSuaChua WHERE maPSC = 'SC405' AND maPT = 'PT004')
+    INSERT INTO ChiTietSuaChua (maPSC, maPT, noiDungSC, tenPhuTung, soLuong, donGia, trangThai) VALUES ('SC405', 'PT004', N'Thay dầu động cơ 4 lít', N'Dầu động cơ cao cấp', 4, 120000, N'DA_HOAN_THANH');
+GO
+
+IF NOT EXISTS (SELECT 1 FROM ChiTietPhieuSuaChua WHERE maPSC = 'SC401' AND noiDungSC = N'Công bảo dưỡng định kỳ 20.000km & thay dầu')
+    INSERT INTO ChiTietPhieuSuaChua (maPSC, maPT, noiDungSC, tenPhuTung, soLuong, donGiaPT, maDV, tenDV, donGiaDV, trangThai) VALUES ('SC401', 'PT001', N'Công bảo dưỡng định kỳ 20.000km & thay dầu', N'Lọc dầu động cơ', 1, 150000, NULL, N'Bảo dưỡng định kỳ 20.000km', 250000, N'DANG_THUC_HIEN');
+IF NOT EXISTS (SELECT 1 FROM ChiTietPhieuSuaChua WHERE maPSC = 'SC402' AND noiDungSC = N'Công kiểm tra phanh 4 bánh & thay bugi')
+    INSERT INTO ChiTietPhieuSuaChua (maPSC, maPT, noiDungSC, tenPhuTung, soLuong, donGiaPT, maDV, tenDV, donGiaDV, trangThai) VALUES ('SC402', 'PT003', N'Công kiểm tra phanh 4 bánh & thay bugi', N'Bugi đánh lửa', 4, 85000, NULL, N'Kiểm tra phanh & thay bugi', 300000, N'CHO_THUC_HIEN');
+IF NOT EXISTS (SELECT 1 FROM ChiTietPhieuSuaChua WHERE maPSC = 'SC403' AND noiDungSC = N'Công vệ sinh họng ga & thay lọc gió')
+    INSERT INTO ChiTietPhieuSuaChua (maPSC, maPT, noiDungSC, tenPhuTung, soLuong, donGiaPT, maDV, tenDV, donGiaDV, trangThai) VALUES ('SC403', NULL, N'Công vệ sinh họng ga & thay lọc gió', NULL, 1, 0, NULL, N'Vệ sinh họng ga', 200000, N'CHO_THUC_HIEN');
+IF NOT EXISTS (SELECT 1 FROM ChiTietPhieuSuaChua WHERE maPSC = 'SC404' AND noiDungSC = N'Công bảo dưỡng gầm & cân chỉnh thước lái')
+    INSERT INTO ChiTietPhieuSuaChua (maPSC, maPT, noiDungSC, tenPhuTung, soLuong, donGiaPT, maDV, tenDV, donGiaDV, trangThai) VALUES ('SC404', 'PT002', N'Công bảo dưỡng gầm & cân chỉnh thước lái', N'Lọc gió động cơ', 1, 180000, NULL, N'Bảo dưỡng gầm & thước lái', 450000, N'DA_HOAN_THANH');
+IF NOT EXISTS (SELECT 1 FROM ChiTietPhieuSuaChua WHERE maPSC = 'SC405' AND noiDungSC = N'Công thay dầu máy & kiểm tra hệ thống điều hòa')
+    INSERT INTO ChiTietPhieuSuaChua (maPSC, maPT, noiDungSC, tenPhuTung, soLuong, donGiaPT, maDV, tenDV, donGiaDV, trangThai) VALUES ('SC405', 'PT004', N'Công thay dầu máy & kiểm tra hệ thống điều hòa', N'Dầu động cơ cao cấp', 4, 120000, NULL, N'Thay dầu & kiểm tra điều hòa', 350000, N'DA_HOAN_THANH');
 GO

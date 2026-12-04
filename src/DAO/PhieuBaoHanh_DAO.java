@@ -343,8 +343,8 @@ public class PhieuBaoHanh_DAO {
         } catch (SQLException ignored) {}
 
         String sql = coCotLoai
-                ? "INSERT INTO dbo.ChiTietPhieuBaoHanh (maPBH, maPT, tenHangMuc, thoiHanBaoHanh, ngayHetHan, dieuKienBaoHanh, ghiChu, lyDo, loaiHangMuc) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)"
-                : "INSERT INTO dbo.ChiTietPhieuBaoHanh (maPBH, maPT, tenHangMuc, thoiHanBaoHanh, ngayHetHan, dieuKienBaoHanh, ghiChu, lyDo) VALUES (?, ?, ?, ?, ?, ?, ?, ?)";
+                ? "INSERT INTO dbo.ChiTietPhieuBaoHanh (maPBH, maPT, tenHangMuc, thoiHanBaoHanh, ngayHetHan, dieuKienBaoHanh, ghiChu, loaiHangMuc) VALUES (?, ?, ?, ?, ?, ?, ?, ?)"
+                : "INSERT INTO dbo.ChiTietPhieuBaoHanh (maPBH, maPT, tenHangMuc, thoiHanBaoHanh, ngayHetHan, dieuKienBaoHanh, ghiChu) VALUES (?, ?, ?, ?, ?, ?, ?)";
 
         java.util.Set<String> daDungMaPT = new java.util.HashSet<>();
 
@@ -426,10 +426,9 @@ public class PhieuBaoHanh_DAO {
                 ps.setDate(5, ngayHetHan);
                 ps.setString(6, dieuKien);
                 ps.setString(7, ghiChuCT);
-                ps.setString(8, loai); // Lưu vào lyDo để tương thích ngược
 
                 if (coCotLoai) {
-                    ps.setString(9, loai);
+                    ps.setString(8, loai);
                 }
 
                 ps.addBatch();
@@ -465,7 +464,7 @@ public class PhieuBaoHanh_DAO {
 
         String sqlCT = "SELECT maPT, tenHangMuc, thoiHanBaoHanh, ngayHetHan, "
                 + "dieuKienBaoHanh, ghiChu, "
-                + "COALESCE(loaiHangMuc, lyDo, N'Phụ tùng / Linh kiện') AS loaiHangMuc "
+                + "COALESCE(loaiHangMuc, N'Phụ tùng / Linh kiện') AS loaiHangMuc "
                 + "FROM dbo.ChiTietPhieuBaoHanh "
                 + "WHERE maPBH = ? "
                 + "ORDER BY loaiHangMuc DESC, maPT ASC";
@@ -655,7 +654,7 @@ public class PhieuBaoHanh_DAO {
         try {
             Connection c = getConnection();
             String sql = "SELECT maPBH, maPT, tenHangMuc, thoiHanBaoHanh, ngayHetHan, dieuKienBaoHanh, ghiChu, " +
-                    "COALESCE(loaiHangMuc, lyDo, N'Phụ tùng / Linh kiện') AS loaiHangMuc " +
+                    "COALESCE(loaiHangMuc, N'Phụ tùng / Linh kiện') AS loaiHangMuc " +
                     "FROM dbo.ChiTietPhieuBaoHanh WHERE maPBH = ? ORDER BY loaiHangMuc DESC, maPT ASC";
             try (PreparedStatement ps = c.prepareStatement(sql)) {
                 ps.setString(1, maPBH);
@@ -941,8 +940,8 @@ public class PhieuBaoHanh_DAO {
                 ps.setString(3, toDatabaseStatus(pbh.getTinhTrang())); ps.setString(4, pbh.getBienSo()); ps.setString(5, pbh.getSoPhieu());
                 if (ps.executeUpdate() == 0) { con.rollback(); return false; }
             }
-            try (PreparedStatement ps = con.prepareStatement("UPDATE ChiTietPhieuBaoHanh SET lyDo = ?, tenHangMuc = ? WHERE maPBH = ?")) {
-                ps.setString(1, pbh.getNoiDung()); ps.setString(2, pbh.getNoiDung()); ps.setString(3, pbh.getSoPhieu());
+            try (PreparedStatement ps = con.prepareStatement("UPDATE ChiTietPhieuBaoHanh SET tenHangMuc = ? WHERE maPBH = ?")) {
+                ps.setString(1, pbh.getNoiDung()); ps.setString(2, pbh.getSoPhieu());
                 if (ps.executeUpdate() == 0) themChiTietMacDinh(con, pbh);
             }
             con.commit(); return true;
@@ -970,14 +969,13 @@ public class PhieuBaoHanh_DAO {
     }
 
     private void themChiTietMacDinh(Connection con, PhieuBaoHanh pbh) throws SQLException {
-        String sql = "INSERT INTO ChiTietPhieuBaoHanh (maPBH, maPT, tenHangMuc, thoiHanBaoHanh, ngayHetHan, dieuKienBaoHanh, ghiChu, lyDo, huongXuLy) " +
-                "VALUES (?, ?, ?, 6, DATEADD(month, 6, ?), N'B\u1EA3o h\u00E0nh ch\u00EDnh h\u00E3ng', N'Theo phi\u1EBFu s\u1EEDa ch\u1EEFa', ?, ?)";
+        String sql = "INSERT INTO ChiTietPhieuBaoHanh (maPBH, maPT, tenHangMuc, thoiHanBaoHanh, ngayHetHan, dieuKienBaoHanh, ghiChu) " +
+                "VALUES (?, ?, ?, 6, DATEADD(month, 6, ?), N'B\u1EA3o h\u00E0nh ch\u00EDnh h\u00E3ng', N'Theo phi\u1EBFu s\u1EEDa ch\u1EEFa')";
         try (PreparedStatement ps = con.prepareStatement(sql)) {
             ps.setString(1, pbh.getSoPhieu()); ps.setString(2, "PT001");
             ps.setString(3, pbh.getNoiDung() == null || pbh.getNoiDung().isBlank() ? "B\u1EA3o h\u00E0nh linh ki\u1EC7n xe" : pbh.getNoiDung());
             ps.setDate(4, pbh.getNgayBD() != null ? Date.valueOf(pbh.getNgayBD()) : null);
-            ps.setString(5, pbh.getNoiDung() == null ? "B\u1EA3o h\u00E0nh linh ki\u1EC7n xe" : pbh.getNoiDung());
-            ps.setString(6, "Ki\u1EC3m tra v\u00E0 thay th\u1EBF mi\u1EC5n ph\u00ED"); ps.executeUpdate();
+            ps.executeUpdate();
         }
     }
 
