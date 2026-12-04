@@ -415,6 +415,25 @@ public class PhieuBaoHanh_DAO {
                 }
 
                 if (maPT == null || daDungMaPT.contains(maPT)) {
+                    String prefix = ct.laSuaChua() ? "DV" : "BHPT";
+                    for (int i = 1; i <= 99; i++) {
+                        String cand = String.format("%s%03d", prefix, i);
+                        if (!daDungMaPT.contains(cand)) {
+                            try (PreparedStatement psAuto = c.prepareStatement(
+                                    "IF NOT EXISTS (SELECT 1 FROM dbo.PhuTung WHERE maPT=?) " +
+                                    "INSERT INTO dbo.PhuTung(maPT, tenPT, donViTinh, donGiaBan) VALUES (?, ?, N'Gói', 0)")) {
+                                psAuto.setString(1, cand);
+                                psAuto.setString(2, cand);
+                                psAuto.setString(3, tenHangMuc.length() > 150 ? tenHangMuc.substring(0, 150) : tenHangMuc);
+                                psAuto.executeUpdate();
+                            }
+                            maPT = cand;
+                            break;
+                        }
+                    }
+                }
+
+                if (maPT == null || daDungMaPT.contains(maPT)) {
                     throw new SQLException("Hạng mục [" + tenHangMuc + "] chưa có mã phụ tùng/dịch vụ hợp lệ hoặc bị trùng trên phiếu bảo hành.");
                 }
                 daDungMaPT.add(maPT);
