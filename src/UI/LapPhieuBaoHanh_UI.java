@@ -536,34 +536,21 @@ public class LapPhieuBaoHanh_UI extends JPanel {
                 txtTongTien.setText(String.format("%,d đ  (Công sửa chữa: %,d đ | Phụ tùng: %,d đ)", tong, tienDV, tienPT));
 
                 List<String> danhSachXe = new ArrayList<>();
+                java.util.Set<String> daCoBienSo = new java.util.HashSet<>();
                 do {
                     String bienSo = rs.getString("bienSoXe");
-                    String hang = rs.getString("hangXe");
-                    String dong = rs.getString("dongXe");
-                    if (bienSo != null && !bienSo.trim().isEmpty() && !danhSachXe.contains(bienSo)) {
-                        danhSachXe.add(bienSo + (hang != null && !hang.isBlank() ? " (" + hang + " " + dong + ")" : ""));
+                    if (bienSo != null && !bienSo.trim().isEmpty()) {
+                        String bs = bienSo.trim();
+                        if (daCoBienSo.add(bs.toUpperCase())) {
+                            danhSachXe.add(bs);
+                        }
                     }
                 } while (rs.next());
 
                 if (!danhSachXe.isEmpty()) {
-                    if (danhSachXe.size() == 1) {
-                        String bsRaw = danhSachXe.get(0).split(" ")[0];
-                        txtBienSoXe.setText(bsRaw);
-                    } else {
-                        Object xeDuocChon = JOptionPane.showInputDialog(
-                                this,
-                                "Khách hàng có nhiều phương tiện trong hệ thống.\nVui lòng chọn phương tiện được bảo hành:",
-                                "Chọn phương tiện bảo hành",
-                                JOptionPane.QUESTION_MESSAGE,
-                                null,
-                                danhSachXe.toArray(),
-                                danhSachXe.get(0)
-                        );
-                        if (xeDuocChon != null) {
-                            String bsRaw = xeDuocChon.toString().split(" ")[0];
-                            txtBienSoXe.setText(bsRaw);
-                        }
-                    }
+                    txtBienSoXe.setText(danhSachXe.get(0));
+                } else {
+                    txtBienSoXe.setText("");
                 }
             }
 

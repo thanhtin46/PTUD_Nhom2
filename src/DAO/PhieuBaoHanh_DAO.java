@@ -137,7 +137,7 @@ public class PhieuBaoHanh_DAO {
                 String maHD = rs.getString("maHD");
                 Date ngay = rs.getDate("ngayLap");
                 String tenKH = rs.getString("hoTen");
-                String tongTien = rs.getString("tongTien");
+                String tongTien = String.format("%,d đ", rs.getLong("tongTien"));
 
                 if (tenKH == null) {
                     tenKH = "Chưa có tên KH";
@@ -515,7 +515,7 @@ public class PhieuBaoHanh_DAO {
                 t.maKH = rs.getString("maKH");
                 t.tenKhachHang = rs.getString("tenKhachHang");
                 t.bienSoXe = rs.getString("bienSoXe");
-                t.tongTien = rs.getString("tongTien");
+                t.tongTien = String.format("%,d đ", rs.getLong("tongTien"));
             }
         }
 
