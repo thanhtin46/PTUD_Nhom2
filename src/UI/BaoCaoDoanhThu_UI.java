@@ -575,11 +575,11 @@ public class BaoCaoDoanhThu_UI extends JPanel {
                     if (thang >= 1 && thang <= 12) {
                         dvThang[thang - 1] += hd.getTienDichVu();
                         ptThang[thang - 1] += hd.getTienPhuTung();
-                        thucThuThang[thang - 1] += hd.getTongTien();
+                        thucThuThang[thang - 1] += hd.Tongtien();
                         hdThang[thang - 1] += 1;
                     }
                 } else if (date.getYear() == namChon - 1) {
-                    tongDoanhThuNamTruoc += hd.getTongTien();
+                    tongDoanhThuNamTruoc += hd.Tongtien();
                 }
             }
         }
@@ -951,14 +951,14 @@ public class BaoCaoDoanhThu_UI extends JPanel {
             if (date != null) {
                 if (tuNgay != null && denNgay != null) {
                     if (!date.isBefore(tuNgay) && !date.isAfter(denNgay)) {
-                        tong += hd.getTongTien();
+                        tong += hd.Tongtien();
                     }
                 } else if (tuNgay != null) {
-                    if (!date.isBefore(tuNgay)) tong += hd.getTongTien();
+                    if (!date.isBefore(tuNgay)) tong += hd.Tongtien();
                 } else if (denNgay != null) {
-                    if (!date.isAfter(denNgay)) tong += hd.getTongTien();
+                    if (!date.isAfter(denNgay)) tong += hd.Tongtien();
                 } else {
-                    tong += hd.getTongTien();
+                    tong += hd.Tongtien();
                 }
             }
         }

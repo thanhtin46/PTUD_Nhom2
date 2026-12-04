@@ -579,7 +579,7 @@ public class TraCuuLichSuSuaChua_UI extends JPanel {
         int countDangXuLy = 0;
 
         for (LichSuRecord r : dsHienTai) {
-            tongChiPhi += tinhTongThanhToan(r.getTongTien());
+            tongChiPhi += tinhTongThanhToan(r.Tongtien());
 
             String tt = r.getTrangThaiSC() == null
                     ? "" : r.getTrangThaiSC();
@@ -603,7 +603,7 @@ public class TraCuuLichSuSuaChua_UI extends JPanel {
                     r.getTrangThaiSC(),
                     UiHelper.tien(r.getTienDichVu()) + " đ",
                     UiHelper.tien(r.getTienPhuTung()) + " đ",
-                    UiHelper.tien(tinhTongThanhToan(r.getTongTien())) + " đ"
+                    UiHelper.tien(tinhTongThanhToan(r.Tongtien())) + " đ"
             });
         }
 
@@ -817,7 +817,7 @@ public class TraCuuLichSuSuaChua_UI extends JPanel {
 
         // Tổng kết chi phí
         // Tổng kết chi phí trước VAT
-        long tongChiPhiTruocVAT = banGhiDangChon.getTongTien();
+        long tongChiPhiTruocVAT = banGhiDangChon.Tongtien();
 
         if (tongChiPhiTruocVAT == 0) {
             tongChiPhiTruocVAT = tongTienCongHoSo + tongTienPhuTungHoSo;

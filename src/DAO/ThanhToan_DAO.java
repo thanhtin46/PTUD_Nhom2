@@ -99,7 +99,7 @@ public class ThanhToan_DAO {
             double discount = hd.getGiamGiaPhanTram();
             if (discount < 0 || discount > 100 || !Double.isFinite(discount)
                     || labour != hd.getTienDichVu() || parts != hd.getTienPhuTung()
-                    || hd.getTongTien() != labour + parts - Math.round((labour + parts) * discount / 100))
+                    || hd.Tongtien() != labour + parts - Math.round((labour + parts) * discount / 100))
                 throw new SQLException("Tổng hóa đơn không khớp chi tiết");
             String payment = hd.getPhuongThuc() == null ? "" : hd.getPhuongThuc().toLowerCase();
             payment = payment.contains("chuyển") || payment.contains("qr") ? "CHUYEN_KHOAN"
@@ -114,7 +114,7 @@ public class ThanhToan_DAO {
                 }
                 ps.setString(1,hd.getMaHD()); ps.setString(2,hd.getMaKH()); ps.setString(3,maNV);
                 ps.setString(4,payment); ps.setLong(5,labour); ps.setLong(6,parts);
-                ps.setDouble(7,discount); ps.setLong(8,hd.getTongTien()); ps.setString(9,ghiChu);
+                ps.setDouble(7,discount); ps.setLong(8,hd.Tongtien()); ps.setString(9,ghiChu);
                 ps.setString(10, "DA_THANH_TOAN");
                 if (repair != null && !repair.isBlank()) {
                     ps.setString(11, repair);

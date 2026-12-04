@@ -1805,7 +1805,6 @@ public class ThanhToanHoaDon_UI extends JPanel {
                     Long.parseLong(txtTienDichVu.getText().trim().replace(",", "").replace(".", "")),
                     Long.parseLong(txtTienPhuTung.getText().trim().replace(",", "").replace(".", "")),
                     Double.parseDouble(txtGiamGia.getText().trim()),
-                    tong,
                     phuongThucChon,
                     nguoiThu,
                     txtGhiChu.getText().trim(),

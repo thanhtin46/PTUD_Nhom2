@@ -39,14 +39,14 @@ public class TraCuuLichSuSuaChua_DAO {
         private String maHD;
         private long tienDichVu;
         private long tienPhuTung;
-        private long tongTien;
+        private double giamGia;
         private String trangThaiHD;
         private String hinhThucTT;
 
         public LichSuRecord(String maPTN, String maPSC, LocalDateTime ngayTN, String maKH, String tenKH,
                             String soDT, String chungMinh, String soVIN, String bienSoXe, String tenXe,
                             String yeuCauSC, String tenKTV, String trangThaiSC, String maHD,
-                            long tienDichVu, long tienPhuTung, long tongTien, String trangThaiHD, String hinhThucTT) {
+                            long tienDichVu, long tienPhuTung, double giamGia, String trangThaiHD, String hinhThucTT) {
             this.maPTN = maPTN;
             this.maPSC = maPSC;
             this.ngayTN = ngayTN;
@@ -63,7 +63,7 @@ public class TraCuuLichSuSuaChua_DAO {
             this.maHD = maHD;
             this.tienDichVu = tienDichVu;
             this.tienPhuTung = tienPhuTung;
-            this.tongTien = tongTien;
+            this.giamGia = giamGia;
             this.trangThaiHD = trangThaiHD;
             this.hinhThucTT = hinhThucTT;
         }
@@ -85,7 +85,12 @@ public class TraCuuLichSuSuaChua_DAO {
         public String getMaHD() { return maHD != null ? maHD : "—"; }
         public long getTienDichVu() { return tienDichVu; }
         public long getTienPhuTung() { return tienPhuTung; }
-        public long getTongTien() { return tongTien; }
+        public double getGiamGia() { return giamGia; }
+        public long Tongtien() {
+            long truocGiam = tienDichVu + tienPhuTung;
+            long giam = Math.round(truocGiam * giamGia / 100.0);
+            return Math.max(0, truocGiam - giam);
+        }
         public String getTrangThaiHD() { return trangThaiHD != null ? trangThaiHD : "Chưa thanh toán"; }
         public String getHinhThucTT() { return hinhThucTT != null ? hinhThucTT : "—"; }
     }
@@ -249,7 +254,7 @@ public class TraCuuLichSuSuaChua_DAO {
                 .append("hd.maHD, ")
                 .append("CASE WHEN hd.maHD IS NOT NULL THEN ISNULL(hd.tienDichVu, 0) ELSE ISNULL(cv.tienDichVu, 0) END AS tienDichVu, ")
                 .append("CASE WHEN hd.maHD IS NOT NULL THEN ISNULL(hd.tienPhuTung, 0) ELSE ISNULL(ptTien.tienPhuTung, 0) END AS tienPhuTung, ")
-                .append("CASE WHEN hd.maHD IS NOT NULL THEN ISNULL(hd.tongTien, 0) ELSE ISNULL(cv.tienDichVu, 0) + ISNULL(ptTien.tienPhuTung, 0) END AS tongTien, ")
+                .append("CASE WHEN hd.maHD IS NOT NULL THEN ISNULL(hd.giamGia, 0) ELSE 0 END AS giamGia, ")
                 .append("ISNULL(hd.trangThai, N'Chưa thanh toán') AS trangThaiHD, ")
                 .append("hd.hinhThucThanhToan ")
                 .append("FROM PhieuTiepNhan tn ")
@@ -259,7 +264,7 @@ public class TraCuuLichSuSuaChua_DAO {
                 .append("LEFT JOIN NhanVien ktv ON sc.maNV = ktv.maNV ")
                 // Hóa đơn: ưu tiên liên kết trực tiếp qua soPhieuSC, chỉ fallback ngày khi bản ghi cũ chưa có soPhieuSC.
                 .append("OUTER APPLY (")
-                .append("    SELECT TOP 1 h.maHD, h.tienDichVu, h.tienPhuTung, h.tongTien, h.trangThai, h.hinhThucThanhToan ")
+                .append("    SELECT TOP 1 h.maHD, h.tienDichVu, h.tienPhuTung, h.giamGia, h.trangThai, h.hinhThucThanhToan ")
                 .append("    FROM HoaDon h ")
                 .append("    WHERE (h.soPhieuSC = sc.maPSC) ")
                 .append("       OR (h.soPhieuSC IS NULL AND h.maKH = tn.maKH AND h.ngayLap = CAST(tn.ngayTN AS DATE)) ")
@@ -376,14 +381,14 @@ public class TraCuuLichSuSuaChua_DAO {
                     String maHD = rs.getString("maHD");
                     long tienDichVu = (long) rs.getDouble("tienDichVu");
                     long tienPhuTung = (long) rs.getDouble("tienPhuTung");
-                    long tongTien = (long) rs.getDouble("tongTien");
+                    double giamGia = rs.getDouble("giamGia");
                     String trangThaiHD = chuanHoaTrangThaiHD(rs.getString("trangThaiHD"), maHD);
                     String hinhThucTT = chuanHoaHinhThucTT(rs.getString("hinhThucThanhToan"));
 
                     list.add(new LichSuRecord(maPTN, maPSC, ngayTNStr, maKH, tenKH, soDT,
                             chungMinh, soVIN, bienSoXe, tenXe != null ? tenXe.trim() : "",
                             yeuCauSC, tenKTV, trangThaiSC, maHD, tienDichVu, tienPhuTung,
-                            tongTien, trangThaiHD, hinhThucTT));
+                            giamGia, trangThaiHD, hinhThucTT));
                 }
             }
         } catch (SQLException e) {

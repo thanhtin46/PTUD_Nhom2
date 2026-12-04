@@ -2,6 +2,7 @@ package Entity;
 
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
 import java.util.Objects;
 
 /**
@@ -14,10 +15,10 @@ public class PhieuNhapKho {
     private NhaCungCap nhaCungCap;
     private NhanVien nhanVien;
     private LocalDate ngayNhap;
-    private long tongTien;
     private String trangThai;
     private LocalDate ngayDuKienGiao;
     private String ghiChu;
+    private final ArrayList<ChiTietPhieuNhapKho> chiTiet = new ArrayList<>();
 
     public PhieuNhapKho() {
     }
@@ -27,24 +28,23 @@ public class PhieuNhapKho {
     }
 
     public PhieuNhapKho(String maPhieuNhap, NhaCungCap nhaCungCap, NhanVien nhanVien,
-                        LocalDate ngayNhap, long tongTien, String trangThai,
+                        LocalDate ngayNhap, String trangThai,
                         LocalDate ngayDuKienGiao, String ghiChu) {
         this.maPhieuNhap = maPhieuNhap;
         this.nhaCungCap = nhaCungCap;
         this.nhanVien = nhanVien;
         this.ngayNhap = ngayNhap;
-        this.tongTien = tongTien;
         this.trangThai = trangThai;
         this.ngayDuKienGiao = ngayDuKienGiao;
         this.ghiChu = ghiChu;
     }
 
     public PhieuNhapKho(String maPhieuNhap, String maNCC, String maNV, LocalDate ngayNhap,
-                        long tongTien, String trangThai, LocalDate ngayDuKienGiao, String ghiChu) {
+                        String trangThai, LocalDate ngayDuKienGiao, String ghiChu) {
         this(maPhieuNhap,
              maNCC != null && !maNCC.isEmpty() ? new NhaCungCap(maNCC) : null,
              maNV != null && !maNV.isEmpty() ? new NhanVien(maNV) : null,
-             ngayNhap, tongTien, trangThai, ngayDuKienGiao, ghiChu);
+             ngayNhap, trangThai, ngayDuKienGiao, ghiChu);
     }
 
     public String getMaPhieuNhap() { return maPhieuNhap; }
@@ -73,8 +73,16 @@ public class PhieuNhapKho {
     public LocalDate getNgayNhap() { return ngayNhap; }
     public void setNgayNhap(LocalDate ngayNhap) { this.ngayNhap = ngayNhap; }
 
-    public long getTongTien() { return tongTien; }
-    public void setTongTien(long tongTien) { this.tongTien = tongTien; }
+    public ArrayList<ChiTietPhieuNhapKho> getChiTiet() { return chiTiet; }
+
+    /** Phương thức tính tổng tiền phiếu nhập từ danh sách chi tiết. */
+    public long Tongtien() {
+        long tong = 0;
+        for (ChiTietPhieuNhapKho ct : chiTiet) {
+            tong += ct.getThanhTien();
+        }
+        return tong;
+    }
 
     public String getTrangThai() { return trangThai; }
     public void setTrangThai(String trangThai) { this.trangThai = trangThai; }

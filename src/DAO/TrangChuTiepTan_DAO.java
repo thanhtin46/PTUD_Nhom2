@@ -258,7 +258,7 @@ public class TrangChuTiepTan_DAO {
             if (hd.getNgayLap() != null && hd.getNgayLap().isEqual(homNay)) {
                 hdHomNay++;
                 if (Entity.HoaDon.DA_THANH_TOAN.equals(hd.getTrangThai())) {
-                    dtHomNay += hd.getTongTien();
+                    dtHomNay += hd.Tongtien();
                 }
             }
         }

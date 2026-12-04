@@ -115,7 +115,8 @@ public class PhieuKho {
     public boolean isDaNhap() { return DA_NHAP.equals(trangThai); }
     public boolean isDaHuy() { return DA_HUY.equals(trangThai); }
 
-    public long getTongTien() {
+    /** Phương thức tính tổng tiền phiếu kho từ danh sách chi tiết. */
+    public long Tongtien() {
         long tong = 0;
         for (ChiTietKho ct : chiTiet) tong += ct.getThanhTien();
         return tong;

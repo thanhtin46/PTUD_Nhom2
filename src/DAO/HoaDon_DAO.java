@@ -62,7 +62,6 @@ public class HoaDon_DAO {
                 long tienDV = (long) rs.getDouble("tienDichVu");
                 long tienPT = (long) rs.getDouble("tienPhuTung");
                 double giamGia = rs.getDouble("giamGia");
-                long tong = (long) rs.getDouble("tongTien");
                 String ghiChu = rs.getString("ghiChu");
                 String tt = rs.getString("trangThai");
                 String rawPSC = rs.getString("soPhieuSC");
@@ -89,7 +88,7 @@ public class HoaDon_DAO {
                 NhanVien nv = new NhanVien();
                 nv.setHoTen(tenNV != null ? tenNV : "Thu ngân");
 
-                HoaDon hd = new HoaDon(maHD, psc, kh, nv, ngay, tienDV, tienPT, giamGia, tong, ptTT, ghiChu, tt);
+                HoaDon hd = new HoaDon(maHD, psc, kh, nv, ngay, tienDV, tienPT, giamGia, ptTT, ghiChu, tt);
                 list.add(hd);
             }
         } catch (SQLException e) {
@@ -330,7 +329,6 @@ public class HoaDon_DAO {
                     long tienDV = (long) rs.getDouble("tienDichVu");
                     long tienPT = (long) rs.getDouble("tienPhuTung");
                     double giamGia = rs.getDouble("giamGia");
-                    long tong = (long) rs.getDouble("tongTien");
                     String ghiChu = rs.getString("ghiChu");
                     String tt = rs.getString("trangThai");
                     String soPhieuSC = (rawPSC != null && !rawPSC.isBlank()) ? rawPSC.trim()
@@ -340,7 +338,7 @@ public class HoaDon_DAO {
                                   ("CHUYEN_KHOAN".equalsIgnoreCase(httt) ? "Chuyển khoản QR" : "Quẹt thẻ POS");
 
                     list.add(new HoaDon(maHD, soPhieuSC, maKH, tenKH, sdt, bienSo, ngay,
-                            tienDV, tienPT, giamGia, tong, ptTT, tenNV != null ? tenNV : "Thu ngân", ghiChu, tt));
+                            tienDV, tienPT, giamGia, ptTT, tenNV != null ? tenNV : "Thu ngân", ghiChu, tt));
                 }
             }
         } catch (SQLException e) {
@@ -432,7 +430,7 @@ public class HoaDon_DAO {
             long tong = 0;
             for (HoaDon h : KhoDuLieu.get().getHoaDons()) {
                 if (HoaDon.DA_THANH_TOAN.equalsIgnoreCase(h.getTrangThai())) {
-                    tong += h.getTongTien();
+                    tong += h.Tongtien();
                 }
             }
             return tong;

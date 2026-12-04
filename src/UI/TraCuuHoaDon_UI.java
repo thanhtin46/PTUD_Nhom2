@@ -420,12 +420,12 @@ public class TraCuuHoaDon_UI extends JPanel {
                     UiHelper.tien(hd.getTienDichVu()),
                     UiHelper.tien(hd.getTienPhuTung()),
                     hd.getGiamGiaPhanTram() + "%",
-                    UiHelper.tien(hd.getTongTien()),
+                    UiHelper.tien(hd.Tongtien()),
                     nguoiThu,
                     hd.getTrangThai()
             });
             if (HoaDon.DA_THANH_TOAN.equals(hd.getTrangThai())) {
-                tongTienDoanhThu += hd.getTongTien();
+                tongTienDoanhThu += hd.Tongtien();
             }
         }
         int total = hoaDonDAO.layTongSoHoaDon();
@@ -466,7 +466,7 @@ public class TraCuuHoaDon_UI extends JPanel {
                 + dong("Tiền công", UiHelper.tien(hd.getTienDichVu()) + " đ")
                 + dong("Tiền phụ tùng", UiHelper.tien(hd.getTienPhuTung()) + " đ")
                 + dong("Giảm giá", hd.getGiamGiaPhanTram() + "%")
-                + "<tr><td width='155'><b style='color:#1E3A8A;'>TỔNG THANH TOÁN:</b></td><td><b style='color:#DC2626;font-size:14px;'>" + UiHelper.tien(hd.getTongTien()) + " đ</b></td></tr>"
+                + "<tr><td width='155'><b style='color:#1E3A8A;'>TỔNG THANH TOÁN:</b></td><td><b style='color:#DC2626;font-size:14px;'>" + UiHelper.tien(hd.Tongtien()) + " đ</b></td></tr>"
                 + dong("Ghi chú", hd.getGhiChu()) + "</table></div></html>";
 
         JOptionPane.showMessageDialog(this, html, "Chi tiết hóa đơn " + hd.getMaHD(), JOptionPane.INFORMATION_MESSAGE);
@@ -527,8 +527,8 @@ public class TraCuuHoaDon_UI extends JPanel {
                 + "<tr><td align='right'>Tiền vật tư / Phụ tùng:</td><td align='right'><b>" + UiHelper.tien(hd.getTienPhuTung()) + " đ</b></td></tr>"
                 + "<tr><td align='right'>Giảm giá chiết khấu:</td><td align='right'><b>" + hd.getGiamGiaPhanTram() + "%</b></td></tr>"
                 + "<tr style='background:#EFF6FF;'><td align='right'><b style='color:#1E3A8A;font-size:14px;'>TỔNG THANH TOÁN:</b></td>"
-                + "<td align='right'><b style='color:#DC2626;font-size:16px;'>" + UiHelper.tien(hd.getTongTien()) + " đ</b></td></tr>"
-                + "<tr><td colspan='2' style='font-style:italic;color:#475569;'>Bằng chữ: <b>" + ThanhToanHoaDon_UI.docSoThanhChu(hd.getTongTien()) + "</b></td></tr>"
+                + "<td align='right'><b style='color:#DC2626;font-size:16px;'>" + UiHelper.tien(hd.Tongtien()) + " đ</b></td></tr>"
+                + "<tr><td colspan='2' style='font-style:italic;color:#475569;'>Bằng chữ: <b>" + ThanhToanHoaDon_UI.docSoThanhChu(hd.Tongtien()) + "</b></td></tr>"
                 + "</table>"
                 + "<table style='width:100%;margin-top:20px;text-align:center;font-size:12px;'>"
                 + "<tr><td width='50%'><b>Khách hàng</b><br><span style='font-size:10px;color:#94A3B8;'>(Ký, ghi rõ họ tên)</span><br><br><br><br><b>" + hd.getTenKH() + "</b></td>"

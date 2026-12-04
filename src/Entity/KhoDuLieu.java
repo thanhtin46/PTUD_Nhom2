@@ -732,7 +732,7 @@ public class KhoDuLieu {
         }
 
         ghiNhatKy(maNV != null ? maNV : "Nhân viên kho", "Nhập kho", "Nhập kho ngay", NhatKyHeThong.INFO,
-                "Hoàn tất nhập kho phiếu " + phieu.getSoPhieu() + " - Tổng: " + phieu.getTongTien() + " VNĐ");
+                "Hoàn tất nhập kho phiếu " + phieu.getSoPhieu() + " - Tổng: " + phieu.Tongtien() + " VNĐ");
     }
 
     public boolean apDungTonKho(PhieuKho phieu) {

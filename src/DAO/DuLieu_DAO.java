@@ -783,7 +783,6 @@ public class DuLieu_DAO {
                 long tienDV = (long) rs.getDouble("tienDichVu");
                 long tienPT = (long) rs.getDouble("tienPhuTung");
                 double giamGia = rs.getDouble("giamGia");
-                long tong = (long) rs.getDouble("tongTien");
                 String ghiChu = rs.getString("ghiChu");
                 String tt = rs.getString("trangThai");
                 String rawPSC = rs.getString("soPhieuSC");
@@ -803,7 +802,7 @@ public class DuLieu_DAO {
                 NhanVien nv = new NhanVien();
                 nv.setHoTen(tenNV != null ? tenNV : "Thu ngân");
 
-                HoaDon hd = new HoaDon(maHD, psc, kh, nv, ngay, tienDV, tienPT, giamGia, tong, ptTT, ghiChu, tt);
+                HoaDon hd = new HoaDon(maHD, psc, kh, nv, ngay, tienDV, tienPT, giamGia, ptTT, ghiChu, tt);
                 list.add(hd);
             }
         } catch (SQLException e) {
@@ -1115,7 +1114,7 @@ public class DuLieu_DAO {
                 stmtPN.setString(1, phieu.getSoPhieu());
                 stmtPN.setString(2, maNCC);
                 stmtPN.setString(3, nvLap);
-                stmtPN.setDouble(4, (double) phieu.getTongTien());
+                stmtPN.setDouble(4, (double) phieu.Tongtien());
                 stmtPN.executeUpdate();
             }
 

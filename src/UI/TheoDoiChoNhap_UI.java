@@ -153,7 +153,7 @@ public class TheoDoiChoNhap_UI extends JPanel {
         for (PhieuKho pk : kho.getPhieuKhos()) {
             if (!pk.isChoNhap()) continue;
             soChoNhap++;
-            giaTriChoNhap += pk.getTongTien();
+            giaTriChoNhap += pk.Tongtien();
             LocalDate d = pk.getNgayDuKienGiaoDate();
             if (d != null && d.isBefore(homNay)) soTreHan++;
         }
@@ -179,7 +179,7 @@ public class TheoDoiChoNhap_UI extends JPanel {
             }
             model.addRow(new Object[]{pk.getSoPhieu(), pk.getNgay(), pk.getNhaCungCap(),
                     pk.getNgayDuKienGiao(), pk.getChiTiet().size(),
-                    UiHelper.tien(pk.getTongTien()), pk.getTrangThaiHienThi(), canhBao});
+                    UiHelper.tien(pk.Tongtien()), pk.getTrangThaiHienThi(), canhBao});
         }
     }
 
@@ -201,7 +201,7 @@ public class TheoDoiChoNhap_UI extends JPanel {
                     .append("  x").append(ct.getSoLuong())
                     .append("  = ").append(UiHelper.tien(ct.getThanhTien())).append("đ\n");
         }
-        sb.append("\nTổng: ").append(UiHelper.tien(phieuDangChon.getTongTien())).append("đ");
+        sb.append("\nTổng: ").append(UiHelper.tien(phieuDangChon.Tongtien())).append("đ");
         JTextArea ta = new JTextArea(sb.toString());
         ta.setEditable(false);
         ta.setFont(new Font("Consolas", Font.PLAIN, 13));

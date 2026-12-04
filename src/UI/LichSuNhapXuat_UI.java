@@ -402,7 +402,7 @@ public class LichSuNhapXuat_UI extends JPanel {
                     pk.getNguoiLap() != null && !pk.getNguoiLap().isEmpty() ? pk.getNguoiLap() : "NV Kho",
                     pk.getGhiChu() != null && !pk.getGhiChu().isEmpty() ? pk.getGhiChu() : (pk.getNhaCungCap() != null ? pk.getNhaCungCap() : "-"),
                     trangThaiHienThi,
-                    UiHelper.tien(pk.getTongTien())
+                    UiHelper.tien(pk.Tongtien())
             });
         }
         if (modelPhieu.getRowCount() > 0) {
@@ -421,7 +421,7 @@ public class LichSuNhapXuat_UI extends JPanel {
         long tongTienGiaoDich = 0;
 
         for (PhieuKho pk : ds) {
-            tongTienGiaoDich += pk.getTongTien();
+            tongTienGiaoDich += pk.Tongtien();
             int slTrongPhieu = 0;
             for (ChiTietKho ct : pk.getChiTiet()) {
                 slTrongPhieu += ct.getSoLuong();

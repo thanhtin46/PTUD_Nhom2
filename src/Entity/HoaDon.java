@@ -22,7 +22,6 @@ public class HoaDon {
     private long tienDichVu;                 // Tiền công sửa chữa/dịch vụ
     private long tienPhuTung;                // Tiền linh kiện thay thế
     private double giamGiaPhanTram;          // Giảm giá %
-    private long tongTien;                   // Tổng tiền sau giảm giá
     private String phuongThuc;               // Tiền mặt, Chuyển khoản, Thẻ
     private String ghiChu;
     private String trangThai;                // Đã thanh toán, Đã hủy
@@ -37,7 +36,7 @@ public class HoaDon {
     /** Constructor chuẩn OOP với các đối tượng tham chiếu */
     public HoaDon(String maHD, PhieuSuaChua phieuSuaChua, KhachHang khachHang, NhanVien nhanVien,
                   LocalDate ngayLap, long tienDichVu, long tienPhuTung,
-                  double giamGiaPhanTram, long tongTien, String phuongThuc,
+                  double giamGiaPhanTram, String phuongThuc,
                   String ghiChu, String trangThai) {
         this.maHD = maHD;
         this.phieuSuaChua = phieuSuaChua;
@@ -47,7 +46,6 @@ public class HoaDon {
         this.tienDichVu = tienDichVu;
         this.tienPhuTung = tienPhuTung;
         this.giamGiaPhanTram = giamGiaPhanTram;
-        this.tongTien = tongTien;
         this.phuongThuc = phuongThuc;
         this.ghiChu = ghiChu;
         this.trangThai = "DA_THANH_TOAN".equalsIgnoreCase(trangThai) ? DA_THANH_TOAN
@@ -57,7 +55,7 @@ public class HoaDon {
     /** Constructor tương thích ngược: tự động bọc chuỗi thành đối tượng liên kết */
     public HoaDon(String maHD, String soPhieuSC, String maKH, String tenKH, String sdtKH,
                   String bienSo, LocalDate ngayLap, long tienDichVu, long tienPhuTung,
-                  double giamGiaPhanTram, long tongTien, String phuongThuc, String nguoiThu,
+                  double giamGiaPhanTram, String phuongThuc, String nguoiThu,
                   String ghiChu, String trangThai) {
         this.maHD = maHD;
         this.khachHang = new KhachHang(maKH, tenKH, sdtKH, "", "");
@@ -83,7 +81,6 @@ public class HoaDon {
         this.tienDichVu = tienDichVu;
         this.tienPhuTung = tienPhuTung;
         this.giamGiaPhanTram = giamGiaPhanTram;
-        this.tongTien = tongTien;
         this.phuongThuc = phuongThuc;
         this.ghiChu = ghiChu;
         this.trangThai = "DA_THANH_TOAN".equalsIgnoreCase(trangThai) ? DA_THANH_TOAN
@@ -92,10 +89,10 @@ public class HoaDon {
 
     public HoaDon(String maHD, String soPhieuSC, String maKH, String tenKH, String sdtKH,
                   String bienSo, String ngayLapStr, long tienDichVu, long tienPhuTung,
-                  double giamGiaPhanTram, long tongTien, String phuongThuc, String nguoiThu,
+                  double giamGiaPhanTram, String phuongThuc, String nguoiThu,
                   String ghiChu, String trangThai) {
         this(maHD, soPhieuSC, maKH, tenKH, sdtKH, bienSo, parseLocalDate(ngayLapStr),
-                tienDichVu, tienPhuTung, giamGiaPhanTram, tongTien, phuongThuc, nguoiThu, ghiChu, trangThai);
+                tienDichVu, tienPhuTung, giamGiaPhanTram, phuongThuc, nguoiThu, ghiChu, trangThai);
     }
 
     private static LocalDate parseLocalDate(String s) {
@@ -166,8 +163,12 @@ public class HoaDon {
     public double getGiamGiaPhanTram() { return giamGiaPhanTram; }
     public void setGiamGiaPhanTram(double giamGiaPhanTram) { this.giamGiaPhanTram = giamGiaPhanTram; }
 
-    public long getTongTien() { return tongTien; }
-    public void setTongTien(long tongTien) { this.tongTien = tongTien; }
+    /** Phương thức tính tổng tiền sau giảm giá (thuộc tính suy diễn). */
+    public long Tongtien() {
+        long tongTruocGiam = tienDichVu + tienPhuTung;
+        long giam = Math.round(tongTruocGiam * giamGiaPhanTram / 100.0);
+        return Math.max(0, tongTruocGiam - giam);
+    }
 
     public String getPhuongThuc() { return phuongThuc; }
     public void setPhuongThuc(String phuongThuc) { this.phuongThuc = phuongThuc; }

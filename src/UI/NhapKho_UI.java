@@ -634,7 +634,7 @@ public class NhapKho_UI extends JPanel {
             JOptionPane.showMessageDialog(this,
                     "Nhập kho thành công!\nSố phiếu: " + phieu.getSoPhieu()
                             + "\nNhà cung cấp: " + ncc
-                            + "\nTổng tiền: " + UiHelper.tien(phieu.getTongTien()) + " VNĐ",
+                            + "\nTổng tiền: " + UiHelper.tien(phieu.Tongtien()) + " VNĐ",
                     "Hoàn tất nhập kho", JOptionPane.INFORMATION_MESSAGE);
             resetSauKhiLuu();
         } catch (Exception ex) {
@@ -673,7 +673,7 @@ public class NhapKho_UI extends JPanel {
             JOptionPane.showMessageDialog(this,
                     "Đã lưu đơn chờ nhập: " + phieu.getSoPhieu()
                             + "\nNhà cung cấp: " + ncc
-                            + "\nTổng tiền: " + UiHelper.tien(phieu.getTongTien()) + " VNĐ",
+                            + "\nTổng tiền: " + UiHelper.tien(phieu.Tongtien()) + " VNĐ",
                     "Đã lưu chờ nhập", JOptionPane.INFORMATION_MESSAGE);
             resetSauKhiLuu();
         } catch (Exception ex) {
@@ -702,7 +702,7 @@ public class NhapKho_UI extends JPanel {
             return;
         }
         JOptionPane.showMessageDialog(this,
-                "Đã tạo phiếu xuất kho " + phieu.getSoPhieu() + " — Tổng: " + UiHelper.tien(phieu.getTongTien()) + " VNĐ");
+                "Đã tạo phiếu xuất kho " + phieu.getSoPhieu() + " — Tổng: " + UiHelper.tien(phieu.Tongtien()) + " VNĐ");
         resetSauKhiLuu();
     }
 
