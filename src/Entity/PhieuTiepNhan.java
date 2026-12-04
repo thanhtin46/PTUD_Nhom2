@@ -19,7 +19,6 @@ public class PhieuTiepNhan {
     private LocalDateTime ngayTN;
     private String yeuCau;
     private String tienDo;
-    private String kyThuatVien;     // Mã nhân viên kỹ thuật viên phụ trách
     private final ArrayList<ChiTietDichVu> chiTiet = new ArrayList<>();
 
     public PhieuTiepNhan() {
@@ -31,7 +30,7 @@ public class PhieuTiepNhan {
 
     public PhieuTiepNhan(String soPhieu, NhanVien nhanVien, KhachHang khachHang,
                          PhuongTien phuongTien, LocalDateTime ngayTN, String yeuCau,
-                         String tienDo, String kyThuatVien) {
+                         String tienDo) {
         this.soPhieu = soPhieu;
         this.nhanVien = nhanVien;
         this.khachHang = khachHang;
@@ -39,21 +38,12 @@ public class PhieuTiepNhan {
         this.ngayTN = ngayTN;
         this.yeuCau = QuyenTruyCap.giaiMaMojibake(yeuCau);
         this.tienDo = chuanHoaTienDo(tienDo);
-        this.kyThuatVien = kyThuatVien == null ? "" : kyThuatVien;
     }
 
     public PhieuTiepNhan(String soPhieu, String maKH, String hoTen, String sdt,
                          String bienSo, String hangXe, String loaiXe,
                          LocalDateTime ngayTN, String yeuCau, String tienDo,
                          String nguoiLap) {
-        this(soPhieu, maKH, hoTen, sdt, bienSo, hangXe, loaiXe, ngayTN,
-                yeuCau, tienDo, nguoiLap, "");
-    }
-
-    public PhieuTiepNhan(String soPhieu, String maKH, String hoTen, String sdt,
-                         String bienSo, String hangXe, String loaiXe,
-                         LocalDateTime ngayTN, String yeuCau, String tienDo,
-                         String nguoiLap, String kyThuatVien) {
         this.soPhieu = soPhieu;
         this.khachHang = new KhachHang(maKH, hoTen, sdt, "", "");
         this.phuongTien = new PhuongTien(bienSo, hangXe, loaiXe, "VIN_" + (bienSo != null ? bienSo.replaceAll("[^A-Za-z0-9]", "") : ""), "", "", "2022", "0", this.khachHang, ngayTN != null ? ngayTN.toLocalDate() : LocalDate.now());
@@ -63,15 +53,6 @@ public class PhieuTiepNhan {
         this.ngayTN = ngayTN;
         this.yeuCau = QuyenTruyCap.giaiMaMojibake(yeuCau);
         this.tienDo = chuanHoaTienDo(tienDo);
-        this.kyThuatVien = kyThuatVien == null ? "" : kyThuatVien;
-    }
-
-    public PhieuTiepNhan(String soPhieu, String maKH, String hoTen, String sdt,
-                         String bienSo, String hangXe, String loaiXe,
-                         String ngayTNStr, String yeuCau, String tienDo,
-                         String nguoiLap, String kyThuatVien) {
-        this(soPhieu, maKH, hoTen, sdt, bienSo, hangXe, loaiXe, parseLocalDateTime(ngayTNStr),
-                yeuCau, tienDo, nguoiLap, kyThuatVien);
     }
 
     public PhieuTiepNhan(String soPhieu, String maKH, String hoTen, String sdt,
@@ -79,7 +60,7 @@ public class PhieuTiepNhan {
                          String ngayTNStr, String yeuCau, String tienDo,
                          String nguoiLap) {
         this(soPhieu, maKH, hoTen, sdt, bienSo, hangXe, loaiXe, parseLocalDateTime(ngayTNStr),
-                yeuCau, tienDo, nguoiLap, "");
+                yeuCau, tienDo, nguoiLap);
     }
 
     private static LocalDateTime parseLocalDateTime(String s) {
@@ -186,10 +167,6 @@ public class PhieuTiepNhan {
         }
         return tong;
     }
-
-    public String getKyThuatVien() { return kyThuatVien; }
-    public void setKyThuatVien(String kyThuatVien) { this.kyThuatVien = kyThuatVien; }
-    public boolean daPhanCong() { return kyThuatVien != null && !kyThuatVien.isEmpty(); }
 
     @Override
     public boolean equals(Object o) {

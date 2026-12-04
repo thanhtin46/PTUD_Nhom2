@@ -878,7 +878,7 @@ public class QuanLyNhanVien_UI extends JPanel {
         txtHoTen.setText(nv.getHoTen() != null ? nv.getHoTen() : "");
         txtSoDT.setText(nv.getSoDT() != null ? nv.getSoDT() : "");
         txtEmail.setText(nv.getEmail() != null ? nv.getEmail() : "");
-        txtNgayVaoLam.setText(nv.getNgayVaoLam() != null ? nv.getNgayVaoLam() : "");
+        txtNgayVaoLam.setText(nv.getNgayVaoLam() != null ? nv.getNgayVaoLamHienThi() : "");
         txtTaiKhoan.setText(nv.getTaiKhoan() != null ? nv.getTaiKhoan() : "");
         txtMatKhau.setText(nv.getMatKhau() != null ? nv.getMatKhau() : "");
 

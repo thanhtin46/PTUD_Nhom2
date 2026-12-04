@@ -701,7 +701,6 @@ public class CapNhatTienDo_UI extends JPanel {
                 + "<tr><td><b>Khách hàng:</b></td><td>" + p.getHoTen() + " — " + p.getSdt() + "</td></tr>"
                 + "<tr><td><b>Ngày tiếp nhận:</b></td><td>" + p.getNgayTiepNhanHienThi() + "</td></tr>"
                 + "<tr><td><b>Yêu cầu ban đầu:</b></td><td>" + p.getYeuCau() + "</td></tr>"
-                + "<tr><td><b>KTV phụ trách:</b></td><td><b>" + (p.getKyThuatVien() == null || p.getKyThuatVien().isEmpty() ? "Chưa giao" : p.getKyThuatVien()) + "</b></td></tr>"
                 + "<tr><td><b>Tiến độ hiện tại:</b></td><td><span style='color:#D97706;font-weight:bold;'>" + p.getTienDo() + "</span></td></tr>"
                 + "<tr><td><b>Chi phí ước tính:</b></td><td><span style='color:#DC2626;font-weight:bold;'>" + UiHelper.tien(p.getThanhTien()) + " VNĐ</span></td></tr>"
                 + "</table>"

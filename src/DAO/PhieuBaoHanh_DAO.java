@@ -673,9 +673,7 @@ public class PhieuBaoHanh_DAO {
                                 rs.getInt("thoiHanBaoHanh"),
                                 ngayHet,
                                 rs.getString("dieuKienBaoHanh"),
-                                rs.getString("ghiChu"),
-                                loai,
-                                ""
+                                rs.getString("ghiChu")
                         );
                         list.add(ct);
                     }

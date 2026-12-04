@@ -222,9 +222,6 @@ public class KhoDuLieu {
         for (PhieuTiepNhan p : phieuTiepNhans) {
             if (p.getSoPhieu().equalsIgnoreCase(soPhieu)) {
                 p.setTienDo(tienDo);
-                if (maKtv != null && !maKtv.isEmpty()) {
-                    p.setKyThuatVien(maKtv);
-                }
                 break;
             }
         }
@@ -286,20 +283,6 @@ public class KhoDuLieu {
             }
         }
 
-        // 2. Chế độ ngoại tuyến (Fallback khi mất kết nối CSDL): kiểm tra trong bộ nhớ
-        for (PhieuTiepNhan p : phieuTiepNhans) {
-            if (maNV.equalsIgnoreCase(p.getKyThuatVien())) {
-                String td = p.getTienDo() == null ? "" : p.getTienDo().toLowerCase();
-                boolean hoanTat = td.contains("hoàn") || td.contains("hủy") || td.contains("huy") || td.contains("thanh toán");
-                if (!hoanTat) {
-                    if (maPhieuBoQua != null && (maPhieuBoQua.equalsIgnoreCase(p.getSoPhieu()) || maPhieuBoQua.equalsIgnoreCase("SC" + p.getSoPhieu().replaceAll("[^0-9]", "")))) {
-                        continue;
-                    }
-                    return "Phiếu " + p.getSoPhieu() + " (Xe " + p.getBienSo() + ") - " + p.getTienDo();
-                }
-            }
-        }
-
         return null;
     }
 
@@ -311,9 +294,6 @@ public class KhoDuLieu {
         for (PhieuTiepNhan p : phieuTiepNhans) {
             if (p.getSoPhieu().equalsIgnoreCase(soPhieu)) {
                 p.setTienDo(tienDo);
-                if (maKtv != null && !maKtv.isEmpty()) {
-                    p.setKyThuatVien(maKtv);
-                }
                 break;
             }
         }

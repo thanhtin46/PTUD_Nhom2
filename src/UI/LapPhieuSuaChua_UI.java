@@ -1209,17 +1209,6 @@ public class LapPhieuSuaChua_UI extends JPanel {
         // Làm mới danh sách KTV theo phiếu này
         napDuLieuKtv();
 
-        // Tự động chọn KTV nếu đã phân công
-        if (p.getKyThuatVien() != null && !p.getKyThuatVien().isEmpty()) {
-            for (int i = 0; i < cboKtvPhuTrach.getItemCount(); i++) {
-                String it = cboKtvPhuTrach.getItemAt(i);
-                if (it != null && (it.startsWith(p.getKyThuatVien() + " - ") || it.contains(p.getKyThuatVien()))) {
-                    cboKtvPhuTrach.setSelectedIndex(i);
-                    break;
-                }
-            }
-        }
-
         // Tự động chọn tiến độ
         if (p.getTienDo() != null) {
             for (int i = 0; i < cboTienDo.getItemCount(); i++) {
@@ -1237,7 +1226,7 @@ public class LapPhieuSuaChua_UI extends JPanel {
         for (ChiTietDichVu ct : ds) {
             if ("Tiền công".equalsIgnoreCase(ct.getLoai())) {
                 int stt = modelCongViec.getRowCount() + 1;
-                String ktv = (p.getKyThuatVien() != null && !p.getKyThuatVien().isEmpty()) ? p.getKyThuatVien() : "KTV Xưởng";
+                String ktv = cboKtvPhuTrach.getSelectedItem() != null ? cboKtvPhuTrach.getSelectedItem().toString() : "KTV Xưởng";
                 modelCongViec.addRow(new Object[]{stt, ct.getTenHangMuc(), ktv, UiHelper.tien(ct.getDonGia()), "✕"});
             } else {
                 int stt = modelPhuTung.getRowCount() + 1;

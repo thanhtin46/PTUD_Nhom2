@@ -764,7 +764,7 @@ public class LapPhieuBaoHanh_UI extends JPanel {
                 String ghiChuCT = String.valueOf(model.getValueAt(i, 6) == null ? "" : model.getValueAt(i, 6));
 
                 ChiTietPhieuBaoHanh ct = new ChiTietPhieuBaoHanh("", "", loai, ten, thang,
-                        hetHan.toLocalDate(), dieuKien, ghiChuCT, loai, "");
+                        hetHan.toLocalDate(), dieuKien, ghiChuCT);
                 ds.add(ct);
 
                 if (ct.laSuaChua()) demSC++;

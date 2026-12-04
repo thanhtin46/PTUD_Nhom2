@@ -21,15 +21,13 @@ public class ChiTietPhieuBaoHanh {
     private LocalDate ngayHetHan;
     private String dieuKienBaoHanh;
     private String ghiChu;
-    private String lyDo;
-    private String huongXuLy;
 
     public ChiTietPhieuBaoHanh() {
     }
 
     public ChiTietPhieuBaoHanh(PhieuBaoHanh phieuBaoHanh, PhuTung phuTung, String tenHangMuc,
                                int thoiHanBaoHanh, LocalDate ngayHetHan, String dieuKienBaoHanh,
-                               String ghiChu, String lyDo, String huongXuLy) {
+                               String ghiChu) {
         this.phieuBaoHanh = phieuBaoHanh;
         this.phuTung = phuTung;
         this.tenHangMuc = tenHangMuc;
@@ -37,23 +35,21 @@ public class ChiTietPhieuBaoHanh {
         this.ngayHetHan = ngayHetHan;
         this.dieuKienBaoHanh = dieuKienBaoHanh;
         this.ghiChu = ghiChu;
-        this.lyDo = lyDo;
-        this.huongXuLy = huongXuLy;
-        this.loaiHangMuc = tuDongNhanDienLoai(tenHangMuc, lyDo);
+        this.loaiHangMuc = tuDongNhanDienLoai(tenHangMuc, ghiChu);
     }
 
     public ChiTietPhieuBaoHanh(String maPBH, String maPT, String tenHangMuc,
                                int thoiHanBaoHanh, LocalDate ngayHetHan, String dieuKienBaoHanh,
-                               String ghiChu, String lyDo, String huongXuLy) {
+                               String ghiChu) {
         this(maPBH != null && !maPBH.isEmpty() ? new PhieuBaoHanh(maPBH) : null,
              maPT != null && !maPT.isEmpty() ? new PhuTung(maPT) : null,
-             tenHangMuc, thoiHanBaoHanh, ngayHetHan, dieuKienBaoHanh, ghiChu, lyDo, huongXuLy);
+             tenHangMuc, thoiHanBaoHanh, ngayHetHan, dieuKienBaoHanh, ghiChu);
     }
 
     public ChiTietPhieuBaoHanh(String maPBH, String maPT, String loaiHangMuc, String tenHangMuc,
                                int thoiHanBaoHanh, LocalDate ngayHetHan, String dieuKienBaoHanh,
-                               String ghiChu, String lyDo, String huongXuLy) {
-        this(maPBH, maPT, tenHangMuc, thoiHanBaoHanh, ngayHetHan, dieuKienBaoHanh, ghiChu, lyDo, huongXuLy);
+                               String ghiChu) {
+        this(maPBH, maPT, tenHangMuc, thoiHanBaoHanh, ngayHetHan, dieuKienBaoHanh, ghiChu);
         if (loaiHangMuc != null && !loaiHangMuc.isBlank()) {
             this.loaiHangMuc = loaiHangMuc;
         }
@@ -95,7 +91,7 @@ public class ChiTietPhieuBaoHanh {
 
     public String getLoaiHangMuc() {
         if (loaiHangMuc != null && !loaiHangMuc.isBlank()) return loaiHangMuc;
-        return tuDongNhanDienLoai(tenHangMuc, lyDo);
+        return tuDongNhanDienLoai(tenHangMuc, ghiChu);
     }
 
     public void setLoaiHangMuc(String loaiHangMuc) {
@@ -162,22 +158,6 @@ public class ChiTietPhieuBaoHanh {
 
     public void setGhiChu(String ghiChu) {
         this.ghiChu = ghiChu;
-    }
-
-    public String getLyDo() {
-        return lyDo;
-    }
-
-    public void setLyDo(String lyDo) {
-        this.lyDo = lyDo;
-    }
-
-    public String getHuongXuLy() {
-        return huongXuLy;
-    }
-
-    public void setHuongXuLy(String huongXuLy) {
-        this.huongXuLy = huongXuLy;
     }
 
     @Override

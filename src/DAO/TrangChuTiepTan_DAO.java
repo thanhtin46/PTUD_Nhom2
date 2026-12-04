@@ -145,7 +145,7 @@ public class TrangChuTiepTan_DAO {
                     PhieuTiepNhan p = new PhieuTiepNhan(
                             maTN, maKH, hoTen, sdt, bienSo, hangXe, loaiXe, ngayTN, yeuCau,
                             trangThai != null ? trangThai : "Chờ tiếp nhận",
-                            nguoiLap != null ? nguoiLap : "Tiếp tân", ""
+                            nguoiLap != null ? nguoiLap : "Tiếp tân"
                     );
                     list.add(p);
                 }

@@ -73,8 +73,7 @@ public class PhieuTiepNhan_DAO {
 
                 PhieuTiepNhan p = new PhieuTiepNhan(
                         maTN, nv, kh, pt, ngayTN, yeuCau,
-                        trangThai != null ? trangThai : "Chờ tiếp nhận",
-                        maKtv != null ? maKtv : ""
+                        trangThai != null ? trangThai : "Chờ tiếp nhận"
                 );
                 list.add(p);
             }
@@ -436,8 +435,7 @@ public class PhieuTiepNhan_DAO {
                     list.add(new PhieuTiepNhan(
                             maTN, maKH, hoTen, sdt, bienSo, hangXe, loaiXe, ngayTN, yeuCau,
                             trangThai != null ? trangThai : "Chờ tiếp nhận",
-                            nguoiLap != null ? nguoiLap : "Tiếp tân",
-                            maKtv != null ? maKtv : ""
+                            nguoiLap != null ? nguoiLap : "Tiếp tân"
                     ));
                 }
             }

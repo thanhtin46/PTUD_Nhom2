@@ -624,7 +624,7 @@ public class DuLieu_DAO {
                 NhanVien nv = new NhanVien();
                 nv.setHoTen(nguoiLap != null ? nguoiLap : "");
 
-                PhieuTiepNhan ptn = new PhieuTiepNhan(maTN, nv, kh, pt, ngayTN, yeuCau, trangThai, maKtv != null ? maKtv : "");
+                PhieuTiepNhan ptn = new PhieuTiepNhan(maTN, nv, kh, pt, ngayTN, yeuCau, trangThai);
                 list.add(ptn);
             }
         } catch (SQLException e) {

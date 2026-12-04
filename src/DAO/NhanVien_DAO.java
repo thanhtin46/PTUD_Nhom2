@@ -106,7 +106,7 @@ public class NhanVien_DAO {
 
                     String trangThai = "KHOA".equalsIgnoreCase(trangThaiTK) ? NhanVien.NGUNG : NhanVien.DANG_LAM;
                     NhanVien nv = new NhanVien(maNV, hoTen, taiKhoan, matKhau != null ? matKhau : "123",
-                            vaiTro, trangThai, null, soDT, null, null, null, null);
+                            vaiTro, trangThai, null, soDT, null, null, null, (java.time.LocalDate) null);
                     ds.add(nv);
                 }
             } catch (SQLException ex) {
@@ -202,7 +202,7 @@ public class NhanVien_DAO {
                         String trangThaiTK = rs2.getString("trangThaiTK");
 
                         String trangThai = "KHOA".equalsIgnoreCase(trangThaiTK) ? NhanVien.NGUNG : NhanVien.DANG_LAM;
-                        return new NhanVien(maNV, hoTen, tk, mk, vaiTro, trangThai, null, soDT, null, null, null, null);
+                        return new NhanVien(maNV, hoTen, tk, mk, vaiTro, trangThai, null, soDT, null, null, null, (java.time.LocalDate) null);
                     }
                 }
             } catch (SQLException ex) {
@@ -236,7 +236,7 @@ public class NhanVien_DAO {
                 stmt.setString(5, nv.getEmail());
                 stmt.setString(6, nv.getBacNghe());
                 stmt.setString(7, nv.getBoPhan());
-                stmt.setString(8, nv.getNgayVaoLam());
+                stmt.setString(8, nv.getNgayVaoLam() != null ? nv.getNgayVaoLam().toString() : null);
                 stmt.setString(9, trangThaiNV);
                 stmt.executeUpdate();
             } catch (SQLException exCol) {
@@ -288,7 +288,7 @@ public class NhanVien_DAO {
                 stmt.setString(4, nv.getEmail());
                 stmt.setString(5, nv.getBacNghe());
                 stmt.setString(6, nv.getBoPhan());
-                stmt.setString(7, nv.getNgayVaoLam());
+                stmt.setString(7, nv.getNgayVaoLam() != null ? nv.getNgayVaoLam().toString() : null);
                 stmt.setString(8, trangThaiNV);
                 stmt.setString(9, nv.getMaNV());
                 stmt.executeUpdate();

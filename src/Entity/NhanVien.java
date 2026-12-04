@@ -1,14 +1,15 @@
 package Entity;
 
-import java.util.Arrays;
-import java.util.LinkedHashSet;
+import java.time.LocalDate;
+import java.time.format.DateTimeFormatter;
 import java.util.Objects;
-import java.util.Set;
 
 /**
  * Lớp thực thể Nhân viên.
  */
 public class NhanVien {
+    private static final DateTimeFormatter DATE_FORMATTER = DateTimeFormatter.ofPattern("dd/MM/yyyy");
+
     public static final String DANG_LAM  = "DANG_LAM";
     public static final String NGHI_PHEP = "NGHI_PHEP";
     public static final String THU_VIEC  = "THU_VIEC";
@@ -25,7 +26,7 @@ public class NhanVien {
     private String email;
     private String bacNghe;          // Bậc nghề
     private String boPhan;           // Ban Cố Vấn Dịch Vụ, Xưởng Sửa Chữa...
-    private String ngayVaoLam;
+    private LocalDate ngayVaoLam;
 
     public NhanVien() {
     }
@@ -56,13 +57,20 @@ public class NhanVien {
     public NhanVien(String maNV, String hoTen,
                     String taiKhoan, String matKhau,
                     String vaiTro, String trangThai, String[] cacQuyen) {
-        this(maNV, hoTen, taiKhoan, matKhau, vaiTro, trangThai, cacQuyen, null, null, null, null, null);
+        this(maNV, hoTen, taiKhoan, matKhau, vaiTro, trangThai, cacQuyen, null, null, null, null, (LocalDate) null);
     }
 
     public NhanVien(String maNV, String hoTen,
                     String taiKhoan, String matKhau,
                     String vaiTro, String trangThai, String[] cacQuyen,
                     String soDT, String email, String bacNghe, String boPhan, String ngayVaoLam) {
+        this(maNV, hoTen, taiKhoan, matKhau, vaiTro, trangThai, cacQuyen, soDT, email, bacNghe, boPhan, parseLocalDate(ngayVaoLam));
+    }
+
+    public NhanVien(String maNV, String hoTen,
+                    String taiKhoan, String matKhau,
+                    String vaiTro, String trangThai, String[] cacQuyen,
+                    String soDT, String email, String bacNghe, String boPhan, LocalDate ngayVaoLam) {
         this.maNV = maNV;
         this.hoTen = QuyenTruyCap.giaiMaMojibake(hoTen);
         this.taiKhoan = taiKhoan;
@@ -75,6 +83,25 @@ public class NhanVien {
         this.bacNghe = QuyenTruyCap.giaiMaMojibake(bacNghe);
         this.boPhan = QuyenTruyCap.giaiMaMojibake(boPhan);
         this.ngayVaoLam = ngayVaoLam;
+    }
+
+    public static LocalDate parseLocalDate(String s) {
+        if (s == null || s.trim().isEmpty()) return null;
+        String v = s.trim();
+        try {
+            if (v.contains("/")) {
+                String[] p = v.split("/");
+                if (p.length == 3) {
+                    return LocalDate.of(Integer.parseInt(p[2]), Integer.parseInt(p[1]), Integer.parseInt(p[0]));
+                }
+            } else if (v.contains("-")) {
+                if (v.length() >= 10) return LocalDate.parse(v.substring(0, 10));
+                return LocalDate.parse(v);
+            }
+        } catch (Exception ignored) {
+            return null;
+        }
+        return null;
     }
 
     public String getMaNV() { return maNV; }
@@ -144,13 +171,14 @@ public class NhanVien {
     }
     public void setBoPhan(String boPhan) { this.boPhan = QuyenTruyCap.giaiMaMojibake(boPhan); }
 
-    public String getNgayVaoLam() {
-        return ngayVaoLam != null ? ngayVaoLam.trim() : "";
+    public LocalDate getNgayVaoLam() {
+        return ngayVaoLam;
     }
     public String getNgayVaoLamHienThi() {
-        return (ngayVaoLam != null && !ngayVaoLam.trim().isEmpty()) ? ngayVaoLam.trim() : "Chưa cập nhật";
+        return ngayVaoLam != null ? ngayVaoLam.format(DATE_FORMATTER) : "Chưa cập nhật";
     }
-    public void setNgayVaoLam(String ngayVaoLam) { this.ngayVaoLam = ngayVaoLam; }
+    public void setNgayVaoLam(LocalDate ngayVaoLam) { this.ngayVaoLam = ngayVaoLam; }
+    public void setNgayVaoLam(String ngayVaoLam) { this.ngayVaoLam = parseLocalDate(ngayVaoLam); }
 
     @Override
     public boolean equals(Object o) {

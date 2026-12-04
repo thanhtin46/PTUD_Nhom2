@@ -356,7 +356,7 @@ public class AdminHub_UI extends JPanel {
             String td = p.getTienDo() == null ? "" : p.getTienDo();
             if (!"Hoàn thành".equalsIgnoreCase(td)) {
                 scDangXuLy++;
-                if ("Chờ tiếp nhận".equalsIgnoreCase(td) && !p.daPhanCong()) {
+                if ("Chờ tiếp nhận".equalsIgnoreCase(td)) {
                     modelCanhBao.addRow(new Object[]{"CẢNH BÁO", "Tiếp nhận & Sửa chữa", p.getSoPhieu(),
                             "Xe " + p.getBienSo() + " chưa được phân công kỹ thuật viên", "Giao việc cho thợ ngay", "Chờ KTV"});
                     soCanhBao++;

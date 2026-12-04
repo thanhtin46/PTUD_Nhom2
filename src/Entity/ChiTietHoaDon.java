@@ -8,23 +8,33 @@ import java.util.Objects;
 public class ChiTietHoaDon {
     private HoaDon hoaDon;
     private PhuTung phuTung;
+    private String donViTinh;
     private int soLuong;
     private long donGia;
 
     public ChiTietHoaDon() {
     }
 
-    public ChiTietHoaDon(HoaDon hoaDon, PhuTung phuTung, int soLuong, long donGia) {
+    public ChiTietHoaDon(HoaDon hoaDon, PhuTung phuTung, String donViTinh, int soLuong, long donGia) {
         this.hoaDon = hoaDon;
         this.phuTung = phuTung;
+        this.donViTinh = donViTinh;
         this.soLuong = soLuong;
         this.donGia = donGia;
     }
 
-    public ChiTietHoaDon(String maHD, String maPT, int soLuong, long donGia) {
+    public ChiTietHoaDon(HoaDon hoaDon, PhuTung phuTung, int soLuong, long donGia) {
+        this(hoaDon, phuTung, phuTung != null ? phuTung.getDonVi() : "", soLuong, donGia);
+    }
+
+    public ChiTietHoaDon(String maHD, String maPT, String donViTinh, int soLuong, long donGia) {
         this(maHD != null && !maHD.isEmpty() ? new HoaDon(maHD) : null,
              maPT != null && !maPT.isEmpty() ? new PhuTung(maPT) : null,
-             soLuong, donGia);
+             donViTinh, soLuong, donGia);
+    }
+
+    public ChiTietHoaDon(String maHD, String maPT, int soLuong, long donGia) {
+        this(maHD, maPT, "", soLuong, donGia);
     }
 
     public HoaDon getHoaDon() {
@@ -63,6 +73,15 @@ public class ChiTietHoaDon {
 
     public String getTenPT() {
         return phuTung != null ? phuTung.getTen() : "";
+    }
+
+    public String getDonViTinh() {
+        if (donViTinh != null && !donViTinh.isEmpty()) return donViTinh;
+        return phuTung != null ? phuTung.getDonVi() : "";
+    }
+
+    public void setDonViTinh(String donViTinh) {
+        this.donViTinh = donViTinh;
     }
 
     public int getSoLuong() {
