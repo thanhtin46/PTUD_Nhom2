@@ -404,7 +404,38 @@ public class ConnectDB {
             thucThiAnToan(stmt, "IF OBJECT_ID('dbo.HangMucBaoHanh', 'V') IS NULL AND OBJECT_ID('dbo.HangMucBaoHanh', 'U') IS NULL " +
                                 "EXEC('CREATE VIEW dbo.HangMucBaoHanh AS SELECT maPBH, maPT, tenHangMuc, thoiHanBaoHanh, ngayHetHan, dieuKienBaoHanh, ghiChu FROM dbo.ChiTietPhieuBaoHanh');");
 
-            // ChiTietCongViecSuaChua
+            // PhuTung: bổ sung soLuongTon, soLuongToiThieu theo sơ đồ CSDL mới
+            thucThiAnToan(stmt, "IF COL_LENGTH('dbo.PhuTung', 'soLuongTon') IS NULL ALTER TABLE dbo.PhuTung ADD soLuongTon INT NOT NULL CONSTRAINT DF_PT_Ton DEFAULT 0 WITH VALUES;");
+            thucThiAnToan(stmt, "IF COL_LENGTH('dbo.PhuTung', 'soLuongToiThieu') IS NULL ALTER TABLE dbo.PhuTung ADD soLuongToiThieu INT NOT NULL CONSTRAINT DF_PT_ToiThieu DEFAULT 5 WITH VALUES;");
+
+            // DichVu & ChiTietPhieuSuaChua (theo sơ đồ CSDL mới)
+            thucThiAnToan(stmt, "IF OBJECT_ID('dbo.DichVu', 'U') IS NULL " +
+                                "CREATE TABLE dbo.DichVu (" +
+                                "  maDV VARCHAR(20) NOT NULL PRIMARY KEY, tenDV NVARCHAR(255) NOT NULL, " +
+                                "  moTa NVARCHAR(255) NULL, donGia DECIMAL(15,2) NOT NULL DEFAULT 0 CHECK (donGia >= 0), " +
+                                "  soLanThucHien INT NOT NULL DEFAULT 1 CHECK (soLanThucHien >= 0));");
+            thucThiAnToan(stmt, "IF OBJECT_ID('dbo.ChiTietPhieuSuaChua', 'U') IS NULL " +
+                                "CREATE TABLE dbo.ChiTietPhieuSuaChua (" +
+                                "  maPSC VARCHAR(20) NOT NULL, maPT VARCHAR(20) NOT NULL, noiDungSC NVARCHAR(255) NOT NULL, " +
+                                "  tenPhuTung NVARCHAR(150) NULL, soLuong INT NOT NULL DEFAULT 1 CHECK (soLuong >= 0), " +
+                                "  donGiaPT DECIMAL(15,2) NOT NULL DEFAULT 0 CHECK (donGiaPT >= 0), " +
+                                "  maDV VARCHAR(20) NOT NULL, tenDV NVARCHAR(255) NULL, " +
+                                "  donGiaDV DECIMAL(15,2) NOT NULL DEFAULT 0 CHECK (donGiaDV >= 0), " +
+                                "  trangThai NVARCHAR(50) NOT NULL DEFAULT N'CHO_THUC_HIEN', " +
+                                "  CONSTRAINT PK_ChiTietPhieuSuaChua PRIMARY KEY (maPSC, maPT, maDV), " +
+                                "  CONSTRAINT FK_CTPSC_PhieuSuaChua FOREIGN KEY (maPSC) REFERENCES dbo.PhieuSuaChua(maPSC), " +
+                                "  CONSTRAINT FK_CTPSC_PhuTung FOREIGN KEY (maPT) REFERENCES dbo.PhuTung(maPT), " +
+                                "  CONSTRAINT FK_CTPSC_DichVu FOREIGN KEY (maDV) REFERENCES dbo.DichVu(maDV));");
+
+            // ChiTietSuaChua & ChiTietCongViecSuaChua (tương thích ngược với các DAO hiện hành)
+            thucThiAnToan(stmt, "IF OBJECT_ID('dbo.ChiTietSuaChua', 'U') IS NULL " +
+                                "CREATE TABLE dbo.ChiTietSuaChua (" +
+                                "  maPSC VARCHAR(20) NOT NULL, maPT VARCHAR(20) NOT NULL, noiDungSC NVARCHAR(255) NOT NULL, " +
+                                "  tenPhuTung NVARCHAR(150) NOT NULL, soLuong INT NOT NULL DEFAULT 1 CHECK (soLuong > 0), " +
+                                "  donGia DECIMAL(15,2) NOT NULL CHECK (donGia >= 0), trangThai NVARCHAR(50) NOT NULL DEFAULT N'CHO_THUC_HIEN', " +
+                                "  PRIMARY KEY (maPSC, maPT), " +
+                                "  CONSTRAINT FK_CTSC_PhieuSuaChua FOREIGN KEY (maPSC) REFERENCES dbo.PhieuSuaChua(maPSC), " +
+                                "  CONSTRAINT FK_CTSC_PhuTung FOREIGN KEY (maPT) REFERENCES dbo.PhuTung(maPT));");
             thucThiAnToan(stmt, "IF OBJECT_ID('dbo.ChiTietCongViecSuaChua', 'U') IS NULL " +
                                 "CREATE TABLE dbo.ChiTietCongViecSuaChua (" +
                                 "  maPSC VARCHAR(20) NOT NULL, stt INT NOT NULL, noiDungCongViec NVARCHAR(255) NOT NULL, " +

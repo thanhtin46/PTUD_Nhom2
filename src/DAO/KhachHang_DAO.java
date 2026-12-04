@@ -326,62 +326,123 @@ public class KhachHang_DAO {
             autoCommitGoc = con.getAutoCommit();
             con.setAutoCommit(false);
 
-            // 1. Xóa ChiTietDichVuHoaDon và ChiTietHoaDon liên quan đến các hóa đơn của khách hàng
+            // Helper: chỉ xóa nếu bảng tồn tại (tương thích cả CSDL cũ và mới)
+            String pscSubquery =
+                    "SELECT maPSC FROM PhieuSuaChua WHERE maKH = ? " +
+                    "OR soVIN IN (SELECT soVIN FROM PhuongTien WHERE maKH = ?) " +
+                    "OR maPTN IN (SELECT maPTN FROM PhieuTiepNhan WHERE maKH = ? OR soVIN IN (SELECT soVIN FROM PhuongTien WHERE maKH = ?))";
+
+            // 1. Xóa ChiTietPhieuBaoHanh và PhieuBaoHanh TRƯỚC HoaDon (vì PhieuBaoHanh FK -> HoaDon)
+            String pbhSubquery =
+                    "SELECT maPBH FROM PhieuBaoHanh WHERE maKH = ? " +
+                    "OR soVIN IN (SELECT soVIN FROM PhuongTien WHERE maKH = ?) " +
+                    "OR maHoaDon IN (SELECT maHD FROM HoaDon WHERE maKH = ?)";
             try (PreparedStatement ps = con.prepareStatement(
-                    "DELETE FROM ChiTietDichVuHoaDon WHERE maHD IN (SELECT maHD FROM HoaDon WHERE maKH = ?)")) {
+                    "DELETE FROM ChiTietPhieuBaoHanh WHERE maPBH IN (" + pbhSubquery + ")")) {
                 ps.setString(1, maKH);
+                ps.setString(2, maKH);
+                ps.setString(3, maKH);
                 ps.executeUpdate();
             }
             try (PreparedStatement ps = con.prepareStatement(
-                    "DELETE FROM ChiTietHoaDon WHERE maHD IN (SELECT maHD FROM HoaDon WHERE maKH = ?)")) {
+                    "DELETE FROM PhieuBaoHanh WHERE maPBH IN (" + pbhSubquery + ")")) {
                 ps.setString(1, maKH);
+                ps.setString(2, maKH);
+                ps.setString(3, maKH);
                 ps.executeUpdate();
             }
 
-            // 2. Xóa HoaDon của khách hàng
+            // 2. Xóa ChiTietDichVuHoaDon (nếu có), ChiTietHoaDon và HoaDon
+            String hdSubquery = "SELECT maHD FROM HoaDon WHERE maKH = ? OR soPhieuSC IN (" + pscSubquery + ")";
+            if (bangTonTai(con, "ChiTietDichVuHoaDon")) {
+                try (PreparedStatement ps = con.prepareStatement(
+                        "DELETE FROM ChiTietDichVuHoaDon WHERE maHD IN (" + hdSubquery + ")")) {
+                    for (int i = 1; i <= 5; i++) ps.setString(i, maKH);
+                    ps.executeUpdate();
+                }
+            }
             try (PreparedStatement ps = con.prepareStatement(
-                    "DELETE FROM HoaDon WHERE maKH = ?")) {
-                ps.setString(1, maKH);
+                    "DELETE FROM ChiTietHoaDon WHERE maHD IN (" + hdSubquery + ")")) {
+                for (int i = 1; i <= 5; i++) ps.setString(i, maKH);
+                ps.executeUpdate();
+            }
+            try (PreparedStatement ps = con.prepareStatement(
+                    "DELETE FROM HoaDon WHERE maHD IN (" + hdSubquery + ")")) {
+                for (int i = 1; i <= 5; i++) ps.setString(i, maKH);
                 ps.executeUpdate();
             }
 
-            // 3. Xóa ChiTietPhieuBaoHanh (theo maKH hoặc theo soVIN của các xe thuộc maKH)
+            // 3. Gỡ liên kết vòng PhieuSuaChua.maPhieuXuat -> PhieuXuatKho trước khi xóa PhieuXuatKho
             try (PreparedStatement ps = con.prepareStatement(
-                    "DELETE FROM ChiTietPhieuBaoHanh WHERE maPBH IN (" +
-                    "  SELECT maPBH FROM PhieuBaoHanh WHERE maKH = ? OR soVIN IN (SELECT soVIN FROM PhuongTien WHERE maKH = ?)" +
+                    "UPDATE PhieuSuaChua SET maPhieuXuat = NULL WHERE maPSC IN (" + pscSubquery + ")")) {
+                ps.setString(1, maKH);
+                ps.setString(2, maKH);
+                ps.setString(3, maKH);
+                ps.setString(4, maKH);
+                ps.executeUpdate();
+            }
+
+            // Xóa ChiTietPhieuXuatKho và PhieuXuatKho gắn với PhieuSuaChua của khách hàng
+            try (PreparedStatement ps = con.prepareStatement(
+                    "DELETE FROM ChiTietPhieuXuatKho WHERE maPhieuXuat IN (" +
+                    "  SELECT maPhieuXuat FROM PhieuXuatKho WHERE maPSC IN (" + pscSubquery + ")" +
                     ")")) {
                 ps.setString(1, maKH);
                 ps.setString(2, maKH);
+                ps.setString(3, maKH);
+                ps.setString(4, maKH);
                 ps.executeUpdate();
             }
-
-            // 4. Xóa PhieuBaoHanh
             try (PreparedStatement ps = con.prepareStatement(
-                    "DELETE FROM PhieuBaoHanh WHERE maKH = ? OR soVIN IN (SELECT soVIN FROM PhuongTien WHERE maKH = ?)")) {
+                    "DELETE FROM PhieuXuatKho WHERE maPSC IN (" + pscSubquery + ")")) {
                 ps.setString(1, maKH);
                 ps.setString(2, maKH);
+                ps.setString(3, maKH);
+                ps.setString(4, maKH);
                 ps.executeUpdate();
             }
 
-            // 5. Xóa ChiTietSuaChua (theo maKH hoặc theo soVIN của các xe thuộc maKH)
+            // 4. Xóa ChiTietCongViecSuaChua, ChiTietPhieuSuaChua (nếu có) và ChiTietSuaChua
+            if (bangTonTai(con, "ChiTietCongViecSuaChua")) {
+                try (PreparedStatement ps = con.prepareStatement(
+                        "DELETE FROM ChiTietCongViecSuaChua WHERE maPSC IN (" + pscSubquery + ")")) {
+                    ps.setString(1, maKH);
+                    ps.setString(2, maKH);
+                    ps.setString(3, maKH);
+                    ps.setString(4, maKH);
+                    ps.executeUpdate();
+                }
+            }
+            if (bangTonTai(con, "ChiTietPhieuSuaChua")) {
+                try (PreparedStatement ps = con.prepareStatement(
+                        "DELETE FROM ChiTietPhieuSuaChua WHERE maPSC IN (" + pscSubquery + ")")) {
+                    ps.setString(1, maKH);
+                    ps.setString(2, maKH);
+                    ps.setString(3, maKH);
+                    ps.setString(4, maKH);
+                    ps.executeUpdate();
+                }
+            }
             try (PreparedStatement ps = con.prepareStatement(
-                    "DELETE FROM ChiTietSuaChua WHERE maPSC IN (" +
-                    "  SELECT maPSC FROM PhieuSuaChua WHERE maKH = ? OR soVIN IN (SELECT soVIN FROM PhuongTien WHERE maKH = ?)" +
-                    ")")) {
+                    "DELETE FROM ChiTietSuaChua WHERE maPSC IN (" + pscSubquery + ")")) {
                 ps.setString(1, maKH);
                 ps.setString(2, maKH);
+                ps.setString(3, maKH);
+                ps.setString(4, maKH);
                 ps.executeUpdate();
             }
 
-            // 6. Xóa PhieuSuaChua
+            // 5. Xóa PhieuSuaChua
             try (PreparedStatement ps = con.prepareStatement(
-                    "DELETE FROM PhieuSuaChua WHERE maKH = ? OR soVIN IN (SELECT soVIN FROM PhuongTien WHERE maKH = ?)")) {
+                    "DELETE FROM PhieuSuaChua WHERE maPSC IN (" + pscSubquery + ")")) {
                 ps.setString(1, maKH);
                 ps.setString(2, maKH);
+                ps.setString(3, maKH);
+                ps.setString(4, maKH);
                 ps.executeUpdate();
             }
 
-            // 7. Xóa PhieuTiepNhan
+            // 6. Xóa PhieuTiepNhan
             try (PreparedStatement ps = con.prepareStatement(
                     "DELETE FROM PhieuTiepNhan WHERE maKH = ? OR soVIN IN (SELECT soVIN FROM PhuongTien WHERE maKH = ?)")) {
                 ps.setString(1, maKH);
@@ -389,14 +450,14 @@ public class KhachHang_DAO {
                 ps.executeUpdate();
             }
 
-            // 8. Xóa PhuongTien của khách hàng
+            // 7. Xóa PhuongTien của khách hàng
             try (PreparedStatement ps = con.prepareStatement(
                     "DELETE FROM PhuongTien WHERE maKH = ?")) {
                 ps.setString(1, maKH);
                 ps.executeUpdate();
             }
 
-            // 9. Xóa KhachHang
+            // 8. Xóa KhachHang
             int rows;
             try (PreparedStatement ps = con.prepareStatement(
                     "DELETE FROM KhachHang WHERE maKH = ?")) {
@@ -416,6 +477,17 @@ public class KhachHang_DAO {
             try {
                 con.setAutoCommit(autoCommitGoc);
             } catch (SQLException ignored) {}
+        }
+    }
+
+    private boolean bangTonTai(Connection con, String tenBang) {
+        try (PreparedStatement ps = con.prepareStatement("SELECT OBJECT_ID(?, 'U')")) {
+            ps.setString(1, "dbo." + tenBang);
+            try (ResultSet rs = ps.executeQuery()) {
+                return rs.next() && rs.getObject(1) != null;
+            }
+        } catch (SQLException e) {
+            return false;
         }
     }
 
