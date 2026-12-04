@@ -235,7 +235,7 @@ public class TraCuuKhachHang_DAO {
                      "JOIN PhuongTien pt ON tn.soVIN = pt.soVIN " +
                      "LEFT JOIN PhieuSuaChua sc ON (sc.maPTN = tn.maPTN OR (sc.maPTN IS NULL AND ('SC' + SUBSTRING(tn.maPTN, 3, 10)) = sc.maPSC)) " +
                      "LEFT JOIN NhanVien ktv ON sc.maNV = ktv.maNV " +
-                     "OUTER APPLY (SELECT TOP 1 tongTien FROM HoaDon hd WHERE hd.maKH = tn.maKH AND hd.ngayLap = CAST(tn.ngayTN AS DATE)) hd " +
+                     "OUTER APPLY (SELECT TOP 1 ROUND((ISNULL(tienDichVu,0) + ISNULL(tienPhuTung,0)) * (1.0 - ISNULL(giamGia,0) / 100.0), 0) AS tongTien FROM HoaDon hd WHERE hd.maKH = tn.maKH AND hd.ngayLap = CAST(tn.ngayTN AS DATE)) hd " +
                      "WHERE tn.maKH = ? " +
                      "ORDER BY tn.ngayTN DESC";
 

@@ -106,20 +106,20 @@ public class ThanhToan_DAO {
                     : payment.contains("thẻ") || payment.contains("pos") ? "THE_POS" : "TIEN_MAT";
 
             try (PreparedStatement ps = con.prepareStatement(
-                    "INSERT INTO HoaDon(maHD,maKH,maNV,ngayLap,hinhThucThanhToan,tienDichVu,tienPhuTung,giamGia,tongTien,ghiChu,trangThai,soPhieuSC) " +
-                    "VALUES(?,?,?,CAST(GETDATE() AS date),?,?,?,?,?,?,?,?)")) {
+                    "INSERT INTO HoaDon(maHD,maKH,maNV,ngayLap,hinhThucThanhToan,tienDichVu,tienPhuTung,giamGia,ghiChu,trangThai,soPhieuSC) " +
+                    "VALUES(?,?,?,CAST(GETDATE() AS date),?,?,?,?,?,?,?)")) {
                 String ghiChu = hd.getGhiChu();
                 if ((ghiChu == null || ghiChu.isBlank()) && repair != null && !repair.isBlank()) {
                     ghiChu = "Thanh toán " + repair;
                 }
                 ps.setString(1,hd.getMaHD()); ps.setString(2,hd.getMaKH()); ps.setString(3,maNV);
                 ps.setString(4,payment); ps.setLong(5,labour); ps.setLong(6,parts);
-                ps.setDouble(7,discount); ps.setLong(8,hd.Tongtien()); ps.setString(9,ghiChu);
-                ps.setString(10, "DA_THANH_TOAN");
+                ps.setDouble(7,discount); ps.setString(8,ghiChu);
+                ps.setString(9, "DA_THANH_TOAN");
                 if (repair != null && !repair.isBlank()) {
-                    ps.setString(11, repair);
+                    ps.setString(10, repair);
                 } else {
-                    ps.setNull(11, Types.VARCHAR);
+                    ps.setNull(10, Types.VARCHAR);
                 }
                 ps.executeUpdate();
 

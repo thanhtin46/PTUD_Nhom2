@@ -10,7 +10,6 @@ public class ChiTietHoaDon {
     private PhuTung phuTung;
     private int soLuong;
     private long donGia;
-    private long thanhTien;
 
     public ChiTietHoaDon() {
     }
@@ -20,7 +19,6 @@ public class ChiTietHoaDon {
         this.phuTung = phuTung;
         this.soLuong = soLuong;
         this.donGia = donGia;
-        this.thanhTien = (long) soLuong * donGia;
     }
 
     public ChiTietHoaDon(String maHD, String maPT, int soLuong, long donGia) {
@@ -73,7 +71,6 @@ public class ChiTietHoaDon {
 
     public void setSoLuong(int soLuong) {
         this.soLuong = soLuong;
-        this.thanhTien = (long) this.soLuong * this.donGia;
     }
 
     public long getDonGia() {
@@ -82,15 +79,10 @@ public class ChiTietHoaDon {
 
     public void setDonGia(long donGia) {
         this.donGia = donGia;
-        this.thanhTien = (long) this.soLuong * this.donGia;
     }
 
     public long getThanhTien() {
-        return thanhTien;
-    }
-
-    public void setThanhTien(long thanhTien) {
-        this.thanhTien = thanhTien;
+        return (long) soLuong * donGia;
     }
 
     @Override
@@ -109,6 +101,6 @@ public class ChiTietHoaDon {
 
     @Override
     public String toString() {
-        return (phuTung != null ? phuTung.getTen() : "") + " (x" + soLuong + " = " + thanhTien + " đ)";
+        return (phuTung != null ? phuTung.getTen() : "") + " (x" + soLuong + " = " + getThanhTien() + " đ)";
     }
 }

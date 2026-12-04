@@ -202,7 +202,9 @@ public class TrangChuBoPhan_DAO {
     public ArrayList<Map<String, Object>> layDanhSachChoNhapKho() {
         ArrayList<Map<String, Object>> list = new ArrayList<>();
         String sql = "SELECT n.maPhieuNhap, ISNULL(ncc.tenNCC, n.maNCC) AS tenNCC, "
-                + "       n.ngayNhap, n.ngayDuKienGiao, n.tongTien, n.trangThai "
+                + "       n.ngayNhap, n.ngayDuKienGiao, "
+                + "       ISNULL((SELECT SUM(ct.soLuong * ct.donGia) FROM ChiTietPhieuNhapKho ct WHERE ct.maPhieuNhap = n.maPhieuNhap), 0) AS tongTien, "
+                + "       n.trangThai "
                 + "FROM PhieuNhapKho n "
                 + "LEFT JOIN NhaCungCap ncc ON n.maNCC = ncc.maNCC "
                 + "WHERE n.trangThai = 'CHO_NHAP' "
@@ -287,7 +289,7 @@ public class TrangChuBoPhan_DAO {
             }
 
             // Hóa đơn hôm nay & Doanh thu hôm nay
-            String sqlHD = "SELECT COUNT(*) AS soHD, ISNULL(SUM(tongTien), 0) AS tongThu "
+            String sqlHD = "SELECT COUNT(*) AS soHD, ISNULL(SUM(ROUND((ISNULL(tienDichVu,0) + ISNULL(tienPhuTung,0)) * (1.0 - ISNULL(giamGia,0) / 100.0), 0)), 0) AS tongThu "
                     + "FROM HoaDon "
                     + "WHERE ngayLap = CAST(GETDATE() AS DATE) "
                     + "  AND trangThai NOT IN ('DA_HUY', N'Đã hủy')";
@@ -357,7 +359,8 @@ public class TrangChuBoPhan_DAO {
 
     public ArrayList<Map<String, Object>> layDanhSachHoaDonHomNay() {
         ArrayList<Map<String, Object>> list = new ArrayList<>();
-        String sql = "SELECT h.maHD, ISNULL(k.hoTen, N'Khách lẻ') AS tenKH, h.tongTien, "
+        String sql = "SELECT h.maHD, ISNULL(k.hoTen, N'Khách lẻ') AS tenKH, "
+                + "       ROUND((ISNULL(h.tienDichVu,0) + ISNULL(h.tienPhuTung,0)) * (1.0 - ISNULL(h.giamGia,0) / 100.0), 0) AS tongTien, "
                 + "       h.hinhThucThanhToan, h.trangThai, ISNULL(h.ghiChu, '') AS ghiChu "
                 + "FROM HoaDon h "
                 + "LEFT JOIN KhachHang k ON h.maKH = k.maKH "

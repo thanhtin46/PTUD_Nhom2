@@ -32,7 +32,7 @@ public class HoaDon_DAO {
                      "     ELSE ISNULL(pt.bienSoXe, ISNULL(ptDirect.bienSoXe, N'—')) END AS bienSoXe, " +
                      "hd.ngayLap, " +
                      "hd.hinhThucThanhToan, nv.hoTen AS tenNV, " +
-                     "hd.tienDichVu, hd.tienPhuTung, hd.giamGia, hd.tongTien, " +
+                     "hd.tienDichVu, hd.tienPhuTung, hd.giamGia, " +
                      "ISNULL(hd.ghiChu, '') AS ghiChu, " +
                      "ISNULL(hd.trangThai, N'Đã thanh toán') AS trangThai " +
                      "FROM HoaDon hd " +
@@ -220,7 +220,7 @@ public class HoaDon_DAO {
            .append("     ELSE ISNULL(pt.bienSoXe, ISNULL(ptDirect.bienSoXe, N'—')) END AS bienSoXe, ")
            .append("hd.ngayLap, ")
            .append("hd.hinhThucThanhToan, nv.hoTen AS tenNV, ")
-           .append("hd.tienDichVu, hd.tienPhuTung, hd.giamGia, hd.tongTien, ")
+           .append("hd.tienDichVu, hd.tienPhuTung, hd.giamGia, ")
            .append("ISNULL(hd.ghiChu, '') AS ghiChu, ")
            .append("ISNULL(hd.trangThai, N'Đã thanh toán') AS trangThai ")
            .append("FROM HoaDon hd " +
@@ -436,7 +436,7 @@ public class HoaDon_DAO {
             return tong;
         }
 
-        String sql = "SELECT ISNULL(SUM(tongTien), 0) FROM HoaDon WHERE trangThai IN ('DA_THANH_TOAN', N'Đã thanh toán')";
+        String sql = "SELECT ISNULL(SUM(ROUND((ISNULL(tienDichVu,0) + ISNULL(tienPhuTung,0)) * (1.0 - ISNULL(giamGia,0) / 100.0), 0)), 0) FROM HoaDon WHERE trangThai IN ('DA_THANH_TOAN', N'Đã thanh toán')";
         try (PreparedStatement stmt = con.prepareStatement(sql);
              ResultSet rs = stmt.executeQuery()) {
             if (rs.next()) return (long) rs.getDouble(1);

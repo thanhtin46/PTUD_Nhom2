@@ -127,7 +127,6 @@ public class TraCuuLichSuSuaChua_DAO {
         private String donViTinh;
         private int soLuong;
         private long donGia;
-        private long thanhTien;
         private String trangThai;
 
         public ChiTietPhuTungDTO(int stt, String maPT, String tenPT, String donViTinh, int soLuong, long donGia, long thanhTien, String trangThai) {
@@ -137,7 +136,6 @@ public class TraCuuLichSuSuaChua_DAO {
             this.donViTinh = donViTinh;
             this.soLuong = soLuong;
             this.donGia = donGia;
-            this.thanhTien = thanhTien;
             this.trangThai = trangThai;
         }
 
@@ -147,7 +145,7 @@ public class TraCuuLichSuSuaChua_DAO {
         public String getDonViTinh() { return donViTinh != null ? donViTinh : "Cái"; }
         public int getSoLuong() { return soLuong; }
         public long getDonGia() { return donGia; }
-        public long getThanhTien() { return thanhTien; }
+        public long getThanhTien() { return (long) soLuong * donGia; }
         public String getTrangThai() { return trangThai != null ? trangThai : "Đã hoàn thành"; }
     }
 

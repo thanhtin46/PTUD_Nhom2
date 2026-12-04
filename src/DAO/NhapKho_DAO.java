@@ -25,10 +25,10 @@ public class NhapKho_DAO {
                 try (ResultSet rs=ps.executeQuery()) { if(rs.next()) staff=rs.getString(1); }
             }
             if (staff == null) throw new SQLException("Không xác định được nhân viên lập phiếu");
-            try (PreparedStatement ps=c.prepareStatement("INSERT INTO PhieuNhapKho(maPhieuNhap,maNCC,maNV,ngayNhap,tongTien,trangThai,ngayDuKienGiao,ghiChu) VALUES(?,?,?,CAST(GETDATE() AS date),?,'CHO_NHAP',?,?)")) {
-                ps.setString(1,phieu.getSoPhieu()); ps.setString(2,supplier); ps.setString(3,staff); ps.setLong(4,phieu.Tongtien());
+            try (PreparedStatement ps=c.prepareStatement("INSERT INTO PhieuNhapKho(maPhieuNhap,maNCC,maNV,ngayNhap,trangThai,ngayDuKienGiao,ghiChu) VALUES(?,?,?,CAST(GETDATE() AS date),'CHO_NHAP',?,?)")) {
+                ps.setString(1,phieu.getSoPhieu()); ps.setString(2,supplier); ps.setString(3,staff);
                 LocalDate date=KhoDuLieu.phanTichNgay(phieu.getNgayDuKienGiao());
-                ps.setDate(5,date==null?null:Date.valueOf(date)); ps.setString(6,phieu.getGhiChu()); ps.executeUpdate();
+                ps.setDate(4,date==null?null:Date.valueOf(date)); ps.setString(5,phieu.getGhiChu()); ps.executeUpdate();
             }
             for(ChiTietKho ct:phieu.getChiTiet()) {
                 try(PreparedStatement ps=c.prepareStatement("INSERT INTO ChiTietPhieuNhapKho(maPhieuNhap,maPT,tenPT,soLuong,donGia) VALUES(?,?,?,?,?)")) {

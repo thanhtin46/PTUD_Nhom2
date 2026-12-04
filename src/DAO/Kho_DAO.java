@@ -28,7 +28,7 @@ public class Kho_DAO {
         }
 
         // 1. Truy vấn lịch sử Phiếu nhập kho
-        String sqlPN = "SELECT pn.maPhieuNhap, pn.ngayNhap, pn.tongTien, pn.trangThai, pn.ngayDuKienGiao, pn.ghiChu, " +
+        String sqlPN = "SELECT pn.maPhieuNhap, pn.ngayNhap, pn.trangThai, pn.ngayDuKienGiao, pn.ghiChu, " +
                 "ISNULL(nv.hoTen, pn.maNV) AS nguoiLap, " +
                 "ISNULL(ncc.tenNCC, pn.maNCC) AS nhaCungCap " +
                 "FROM PhieuNhapKho pn " +
@@ -56,7 +56,7 @@ public class Kho_DAO {
             }
         } catch (SQLException ex) {
             // Dự phòng nếu DB cũ chưa có các cột mới trangThai, ngayDuKienGiao, ghiChu
-            String sqlPNCu = "SELECT pn.maPhieuNhap, pn.ngayNhap, pn.tongTien, " +
+            String sqlPNCu = "SELECT pn.maPhieuNhap, pn.ngayNhap, " +
                     "ISNULL(nv.hoTen, pn.maNV) AS nguoiLap, " +
                     "ISNULL(ncc.tenNCC, pn.maNCC) AS nhaCungCap " +
                     "FROM PhieuNhapKho pn " +

@@ -414,7 +414,7 @@ public class LapPhieuTiepNhan_UI extends JPanel {
                 maPhieu, maKH, kh.getHoTen(), sdt,
                 xe.getBienSo(), xe.getHangXe(), xe.getDongXe(),
                 thoiGianTN, yeuCau, "Chờ tiếp nhận",
-                nv != null ? nv.getHoTen() : "Tiếp tân", 0);
+                nv != null ? nv.getHoTen() : "Tiếp tân");
 
         boolean ok = kho.themPhieuTiepNhan(ptn, nv != null ? nv.getMaNV() : "NV01");
 
@@ -499,7 +499,7 @@ public class LapPhieuTiepNhan_UI extends JPanel {
         String tienDoHienTai = valTienDo != null ? valTienDo.toString() : "Chờ tiếp nhận";
         PhieuTiepNhan ptn = new PhieuTiepNhan(
                 soPhieu, maKH, hoTen, sdt, bienSo, hang, loai, ngay, yeuCau, tienDoHienTai,
-                nv != null ? nv.getHoTen() : "Tiếp tân", 0
+                nv != null ? nv.getHoTen() : "Tiếp tân"
         );
 
         boolean ok = phieuTiepNhanDAO.capNhatPhieuTiepNhan(ptn);

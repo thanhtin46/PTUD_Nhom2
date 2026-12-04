@@ -624,7 +624,7 @@ public class DuLieu_DAO {
                 NhanVien nv = new NhanVien();
                 nv.setHoTen(nguoiLap != null ? nguoiLap : "");
 
-                PhieuTiepNhan ptn = new PhieuTiepNhan(maTN, nv, kh, pt, ngayTN, yeuCau, trangThai, 0, maKtv != null ? maKtv : "");
+                PhieuTiepNhan ptn = new PhieuTiepNhan(maTN, nv, kh, pt, ngayTN, yeuCau, trangThai, maKtv != null ? maKtv : "");
                 list.add(ptn);
             }
         } catch (SQLException e) {
@@ -753,7 +753,7 @@ public class DuLieu_DAO {
                      "     ELSE ISNULL(pt.bienSoXe, ISNULL(ptDirect.bienSoXe, N'—')) END AS bienSoXe, " +
                      "hd.ngayLap, " +
                      "hd.hinhThucThanhToan, nv.hoTen AS tenNV, " +
-                     "hd.tienDichVu, hd.tienPhuTung, hd.giamGia, hd.tongTien, " +
+                     "hd.tienDichVu, hd.tienPhuTung, hd.giamGia, " +
                      "ISNULL(hd.ghiChu, '') AS ghiChu, " +
                      "ISNULL(hd.trangThai, N'Đã thanh toán') AS trangThai " +
                      "FROM HoaDon hd " +
@@ -1109,12 +1109,11 @@ public class DuLieu_DAO {
             }
 
             // 3. [Lưu phiếu nhập]
-            String sqlPN = "INSERT INTO PhieuNhapKho (maPhieuNhap, maNCC, maNV, ngayNhap, tongTien) VALUES (?, ?, ?, CAST(GETDATE() AS DATE), ?)";
+            String sqlPN = "INSERT INTO PhieuNhapKho (maPhieuNhap, maNCC, maNV, ngayNhap) VALUES (?, ?, ?, CAST(GETDATE() AS DATE))";
             try (PreparedStatement stmtPN = con.prepareStatement(sqlPN)) {
                 stmtPN.setString(1, phieu.getSoPhieu());
                 stmtPN.setString(2, maNCC);
                 stmtPN.setString(3, nvLap);
-                stmtPN.setDouble(4, (double) phieu.Tongtien());
                 stmtPN.executeUpdate();
             }
 

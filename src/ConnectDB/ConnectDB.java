@@ -443,8 +443,8 @@ public class ConnectDB {
 
             // Dữ liệu mẫu hóa đơn bán lẻ phụ tùng shop (HD201, HD202, HD203)
             thucThiAnToan(stmt, "IF NOT EXISTS (SELECT 1 FROM dbo.HoaDon WHERE maHD = 'HD201') " +
-                                "INSERT INTO dbo.HoaDon (maHD, maKH, maNV, ngayLap, hinhThucThanhToan, tienDichVu, tienPhuTung, giamGia, tongTien, ghiChu, trangThai) " +
-                                "VALUES ('HD201', 'KH101', 'NV05', '2026-10-25', 'CHUYEN_KHOAN', 0, 420000, 0, 420000, N'Bán lẻ phụ tùng tại shop', 'DA_THANH_TOAN');");
+                                "INSERT INTO dbo.HoaDon (maHD, maKH, maNV, ngayLap, hinhThucThanhToan, tienDichVu, tienPhuTung, giamGia, ghiChu, trangThai) " +
+                                "VALUES ('HD201', 'KH101', 'NV05', '2026-10-25', 'CHUYEN_KHOAN', 0, 420000, 0, N'Bán lẻ phụ tùng tại shop', 'DA_THANH_TOAN');");
             thucThiAnToan(stmt, "IF NOT EXISTS (SELECT 1 FROM dbo.ChiTietHoaDon WHERE maHD = 'HD201' AND maPT = 'PT101') " +
                                 "INSERT INTO dbo.ChiTietHoaDon (maHD, maPT, tenPhuTung, donViTinh, soLuong, donGia) VALUES " +
                                 "('HD201', 'PT101', N'Lọc dầu động cơ', N'Chiếc', 1, 150000), " +
@@ -452,15 +452,15 @@ public class ConnectDB {
                                 "('HD201', 'PT110', N'Nước làm mát cao cấp', N'Can', 1, 100000);");
 
             thucThiAnToan(stmt, "IF NOT EXISTS (SELECT 1 FROM dbo.HoaDon WHERE maHD = 'HD202') " +
-                                "INSERT INTO dbo.HoaDon (maHD, maKH, maNV, ngayLap, hinhThucThanhToan, tienDichVu, tienPhuTung, giamGia, tongTien, ghiChu, trangThai) " +
-                                "VALUES ('HD202', 'KH102', 'NV05', '2026-10-26', 'TIEN_MAT', 0, 480000, 5, 456000, N'Bán lẻ dầu nhớt động cơ (Chiết khấu 5%)', 'DA_THANH_TOAN');");
+                                "INSERT INTO dbo.HoaDon (maHD, maKH, maNV, ngayLap, hinhThucThanhToan, tienDichVu, tienPhuTung, giamGia, ghiChu, trangThai) " +
+                                "VALUES ('HD202', 'KH102', 'NV05', '2026-10-26', 'TIEN_MAT', 0, 480000, 5, N'Bán lẻ dầu nhớt động cơ (Chiết khấu 5%)', 'DA_THANH_TOAN');");
             thucThiAnToan(stmt, "IF NOT EXISTS (SELECT 1 FROM dbo.ChiTietHoaDon WHERE maHD = 'HD202' AND maPT = 'PT104') " +
                                 "INSERT INTO dbo.ChiTietHoaDon (maHD, maPT, tenPhuTung, donViTinh, soLuong, donGia) VALUES " +
                                 "('HD202', 'PT104', N'Dầu động cơ Castrol Magnatec', N'Lít', 4, 120000);");
 
             thucThiAnToan(stmt, "IF NOT EXISTS (SELECT 1 FROM dbo.HoaDon WHERE maHD = 'HD203') " +
-                                "INSERT INTO dbo.HoaDon (maHD, maKH, maNV, ngayLap, hinhThucThanhToan, tienDichVu, tienPhuTung, giamGia, tongTien, ghiChu, trangThai) " +
-                                "VALUES ('HD203', 'KH103', 'NV05', '2026-10-27', 'TIEN_MAT', 0, 350000, 0, 350000, N'Khách đổi ý trả hàng hủy hóa đơn', 'DA_HUY');");
+                                "INSERT INTO dbo.HoaDon (maHD, maKH, maNV, ngayLap, hinhThucThanhToan, tienDichVu, tienPhuTung, giamGia, ghiChu, trangThai) " +
+                                "VALUES ('HD203', 'KH103', 'NV05', '2026-10-27', 'TIEN_MAT', 0, 350000, 0, N'Khách đổi ý trả hàng hủy hóa đơn', 'DA_HUY');");
             thucThiAnToan(stmt, "IF NOT EXISTS (SELECT 1 FROM dbo.ChiTietHoaDon WHERE maHD = 'HD203' AND maPT = 'PT109') " +
                                 "INSERT INTO dbo.ChiTietHoaDon (maHD, maPT, tenPhuTung, donViTinh, soLuong, donGia) VALUES " +
                                 "('HD203', 'PT109', N'Cần gạt mưa Bosch AeroTwin', N'Bộ', 1, 350000);");

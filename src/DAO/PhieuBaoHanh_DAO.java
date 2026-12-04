@@ -120,7 +120,9 @@ public class PhieuBaoHanh_DAO {
     // =========================================================
     public List<LuaChon> layDanhSachHoaDon() throws SQLException {
 
-        String sql = "SELECT h.maHD, h.ngayLap, h.tongTien, h.maKH, k.hoTen "
+        String sql = "SELECT h.maHD, h.ngayLap, "
+                + "ROUND((ISNULL(h.tienDichVu,0) + ISNULL(h.tienPhuTung,0)) * (1.0 - ISNULL(h.giamGia,0) / 100.0), 0) AS tongTien, "
+                + "h.maKH, k.hoTen "
                 + "FROM dbo.HoaDon h "
                 + "LEFT JOIN dbo.KhachHang k ON k.maKH = h.maKH "
                 + "WHERE h.trangThai IN (N'Đã thanh toán','DA_THANH_TOAN') ORDER BY h.ngayLap DESC, h.maHD DESC";
@@ -453,7 +455,8 @@ public class PhieuBaoHanh_DAO {
 
         String sql = "SELECT b.maPBH, b.maHoaDon AS maHD, b.maNV, nv.hoTen AS tenNhanVien, "
                 + "b.ngayLap, b.ngayBD AS ngayBatDau, b.trangThaiBH AS trangThai, b.ghiChu, pt.bienSoXe, "
-                + "h.maKH, k.hoTen AS tenKhachHang, h.tongTien "
+                + "h.maKH, k.hoTen AS tenKhachHang, "
+                + "ROUND((ISNULL(h.tienDichVu,0) + ISNULL(h.tienPhuTung,0)) * (1.0 - ISNULL(h.giamGia,0) / 100.0), 0) AS tongTien "
                 + "FROM dbo.PhieuBaoHanh b JOIN dbo.PhuongTien pt ON pt.soVIN = b.soVIN "
                 + "JOIN dbo.HoaDon h ON h.maHD = b.maHoaDon "
                 + "LEFT JOIN dbo.NhanVien nv ON nv.maNV = b.maNV "

@@ -313,17 +313,13 @@ public class HoaDonBanHang_DAO {
                     }
                 }
 
-                // Tổng tiền sau giảm giá, làm tròn 2 chữ số
-                double tongTien = Math.round(
-                        tienPhuTung * (1 - giamGia / 100.0) * 100.0) / 100.0;
-
                 String sqlHoaDon =
                         "INSERT INTO HoaDon "
                                 + "(maHD, maKH, maNV, ngayLap, "
                                 + "hinhThucThanhToan, "
                                 + "tienDichVu, tienPhuTung, giamGia, "
-                                + "tongTien, ghiChu, trangThai) "
-                                + "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)";
+                                + "ghiChu, trangThai) "
+                                + "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)";
 
                 try (PreparedStatement ps = con.prepareStatement(sqlHoaDon)) {
                     ps.setString(1, maHD.trim());
@@ -334,9 +330,8 @@ public class HoaDonBanHang_DAO {
                     ps.setDouble(6, 0);              // tienDichVu
                     ps.setDouble(7, tienPhuTung);
                     ps.setDouble(8, giamGia);
-                    ps.setDouble(9, tongTien);
-                    ps.setString(10, ghiChu);
-                    ps.setString(11, "DA_THANH_TOAN");
+                    ps.setString(9, ghiChu);
+                    ps.setString(10, "DA_THANH_TOAN");
                     ps.executeUpdate();
                 }
 

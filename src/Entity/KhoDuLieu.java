@@ -314,9 +314,6 @@ public class KhoDuLieu {
                 if (maKtv != null && !maKtv.isEmpty()) {
                     p.setKyThuatVien(maKtv);
                 }
-                if (tongTien >= 0) {
-                    p.setThanhTien(tongTien);
-                }
                 break;
             }
         }

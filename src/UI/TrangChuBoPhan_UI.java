@@ -53,8 +53,8 @@ public class TrangChuBoPhan_UI extends JPanel {
                         }
                         case THU_NGAN -> {
                             result.add(query(c,"Chờ thanh toán","SELECT s.maPSC,v.bienSoXe,k.hoTen,s.trangThai FROM PhieuSuaChua s JOIN PhuongTien v ON v.soVIN=s.soVIN JOIN KhachHang k ON k.maKH=s.maKH WHERE s.trangThai IN ('HOAN_THANH','DA_HOAN_THANH',N'Hoàn thành') AND NOT EXISTS(SELECT 1 FROM HoaDon h WHERE h.soPhieuSC=s.maPSC AND h.trangThai NOT IN ('DA_HUY',N'Đã hủy'))",null));
-                            result.add(query(c,"Hóa đơn hôm nay","SELECT maHD,maKH,tongTien,trangThai FROM HoaDon WHERE ngayLap=CAST(GETDATE() AS date)",null));
-                            result.add(query(c,"Đã thu hôm nay","SELECT COALESCE(SUM(tongTien),0) AS [Tiền đã thu] FROM HoaDon WHERE ngayLap=CAST(GETDATE() AS date) AND trangThai IN ('DA_THANH_TOAN',N'Đã thanh toán')",null));
+                            result.add(query(c,"Hóa đơn hôm nay","SELECT maHD,maKH,ROUND((ISNULL(tienDichVu,0)+ISNULL(tienPhuTung,0))*(1.0-ISNULL(giamGia,0)/100.0),0) AS tongTien,trangThai FROM HoaDon WHERE ngayLap=CAST(GETDATE() AS date)",null));
+                            result.add(query(c,"Đã thu hôm nay","SELECT COALESCE(SUM(ROUND((ISNULL(tienDichVu,0)+ISNULL(tienPhuTung,0))*(1.0-ISNULL(giamGia,0)/100.0),0)),0) AS [Tiền đã thu] FROM HoaDon WHERE ngayLap=CAST(GETDATE() AS date) AND trangThai IN ('DA_THANH_TOAN',N'Đã thanh toán')",null));
                         }
                         default -> { }
                     }

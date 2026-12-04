@@ -506,7 +506,9 @@ public class LapPhieuBaoHanh_UI extends JPanel {
             return;
         }
 
-        String sql = "SELECT k.hoTen, k.soDT, h.tienDichVu, h.tienPhuTung, h.tongTien, pt.bienSoXe, pt.hangXe, pt.dongXe "
+        String sql = "SELECT k.hoTen, k.soDT, h.tienDichVu, h.tienPhuTung, "
+                + "ROUND((ISNULL(h.tienDichVu,0) + ISNULL(h.tienPhuTung,0)) * (1.0 - ISNULL(h.giamGia,0) / 100.0), 0) AS tongTien, "
+                + "pt.bienSoXe, pt.hangXe, pt.dongXe "
                 + "FROM dbo.HoaDon h "
                 + "LEFT JOIN dbo.KhachHang k ON k.maKH = h.maKH "
                 + "LEFT JOIN dbo.PhieuSuaChua sc ON sc.maPSC = h.soPhieuSC "

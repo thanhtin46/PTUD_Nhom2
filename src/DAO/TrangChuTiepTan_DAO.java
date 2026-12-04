@@ -86,7 +86,7 @@ public class TrangChuTiepTan_DAO {
                     "SUM(CASE WHEN CAST(ngayLap AS DATE) = CAST(GETDATE() AS DATE) THEN 1 ELSE 0 END) AS hdHomNay, " +
                     "ISNULL(SUM(CASE WHEN trangThai IN (N'Đã thanh toán','DA_THANH_TOAN') AND " +
                     "                    CAST(ngayLap AS DATE) = CAST(GETDATE() AS DATE) " +
-                    "               THEN tongTien ELSE 0 END), 0) AS doanhThu " +
+                    "               THEN ROUND((ISNULL(tienDichVu,0) + ISNULL(tienPhuTung,0)) * (1.0 - ISNULL(giamGia,0) / 100.0), 0) ELSE 0 END), 0) AS doanhThu " +
                     "FROM HoaDon";
             try (PreparedStatement ps = con.prepareStatement(sqlHD); ResultSet rs = ps.executeQuery()) {
                 if (rs.next()) {
@@ -145,7 +145,7 @@ public class TrangChuTiepTan_DAO {
                     PhieuTiepNhan p = new PhieuTiepNhan(
                             maTN, maKH, hoTen, sdt, bienSo, hangXe, loaiXe, ngayTN, yeuCau,
                             trangThai != null ? trangThai : "Chờ tiếp nhận",
-                            nguoiLap != null ? nguoiLap : "Tiếp tân", 0, ""
+                            nguoiLap != null ? nguoiLap : "Tiếp tân", ""
                     );
                     list.add(p);
                 }
