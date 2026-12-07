@@ -214,9 +214,7 @@ public class LapPhieuSuaChua_UI extends JPanel {
         return p;
     }
 
-    // ===============================================================
-    // KHỐI 1: THÔNG TIN TIẾP NHẬN & PHÂN CÔNG
-    // ===============================================================
+    //1: THÔNG TIN TIẾP NHẬN & PHÂN CÔNG
     private JPanel taoKhoiThongTinVaPhanCong() {
         JPanel card = UiHelper.taoThe(new BorderLayout(0, 10));
         card.setBorder(new EmptyBorder(14, 16, 14, 16));
@@ -233,13 +231,13 @@ public class LapPhieuSuaChua_UI extends JPanel {
         JPanel col1 = new JPanel(new GridBagLayout());
         col1.setOpaque(false);
 
-// Khởi tạo phiếu tiếp nhận trước khi thêm vào giao diện
+        // Khởi tạo phiếu tiếp nhận trước khi thêm vào giao diện
         cboPhieuTN = new JComboBox<>();
         cboPhieuTN.setFont(UiHelper.FONT_BT);
         cboPhieuTN.setBackground(Color.WHITE);
         cboPhieuTN.setPreferredSize(new Dimension(100, 36));
 
-// Cập nhật thông tin khi chọn phiếu tiếp nhận
+        // Cập nhật thông tin khi chọn phiếu tiếp nhận
         cboPhieuTN.addActionListener(e -> khiChonPhieuTiepNhan());
 
         // Mã phiếu sửa chữa tự động
@@ -506,8 +504,7 @@ public class LapPhieuSuaChua_UI extends JPanel {
         }
     }
 
-    // KHỐI 2: CHI TIẾT CÔNG VIỆC & PHỤ TÙNG XUẤT KHO
-    // ===============================================================
+    2: CHI TIẾT CÔNG VIỆC & PHỤ TÙNG XUẤT KHO
     private JPanel taoKhoiChiTietSuaChua() {
         JPanel card = new JPanel(new GridLayout(1, 2, 14, 0));
         card.setOpaque(false);
@@ -1014,9 +1011,7 @@ public class LapPhieuSuaChua_UI extends JPanel {
     }
 
 
-    // ===============================================================
-    // KHỐI 3: TỔNG KẾT TÀI CHÍNH
-    // ===============================================================
+    //3: TỔNG KẾT TÀI CHÍNH
     private JPanel taoKhoiTongKetTaiChinh() {
         JPanel card = UiHelper.taoThe(new BorderLayout(14, 0));
         card.setBorder(new EmptyBorder(12, 18, 12, 18));
@@ -1061,9 +1056,7 @@ public class LapPhieuSuaChua_UI extends JPanel {
         return card;
     }
 
-    // ===============================================================
     // CÁC HÀM XỬ LÝ DỮ LIỆU
-    // ===============================================================
     /** Lấy tập hợp mã phiếu tiếp nhận đã có phiếu sửa chữa để lọc */
     private Set<String> layDanhSachPTNDaLapPSC() {
         Set<String> set = new HashSet<>();
